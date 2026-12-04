@@ -1,6 +1,6 @@
 {
  "made": "2026-12-03",
- "source_version": "2.6",
+ "source_version": "2.6.1",
  "addresses": "Oregon Address Points kept, others removed",
  "files": [
   {
@@ -50,18 +50,18 @@
   },
   {
    "file": "CHANGELOG.md",
-   "bytes": 11637,
-   "sha256": "52ebacfdb54ac44a7b8de2967a2b4c7c10fee39b5969b64251792c85ac857117"
+   "bytes": 12234,
+   "sha256": "bcffd0e250578fd395fb7f1d8687b183933adf35ff8b7c42255ebcdf0a49668b"
   },
   {
    "file": "CITATION.cff",
-   "bytes": 4495,
-   "sha256": "dbdaaa511993a83d76bef562f10b0c84a4ca1c9cee6a2f59dbd51b498b5a575a"
+   "bytes": 4322,
+   "sha256": "49990a34d5525654aad91cd91566d1a2e94f1aec4622c7083f2b02c3edbbd9cf"
   },
   {
    "file": "codemeta.json",
-   "bytes": 3018,
-   "sha256": "ba744ffa169206bd7c62156399391ca06a42a64ec7c9f666a1d8a18198f82839"
+   "bytes": 3081,
+   "sha256": "2c1084b051cd09b56b2d32945f117574536f3ae297ea35f77d9034feced24fdd"
   },
   {
    "file": "data/accuracy_log.csv",
@@ -220,8 +220,8 @@
   },
   {
    "file": "LICENSE-DATA.md",
-   "bytes": 1616,
-   "sha256": "afa98ddd9df793b4e18a3f382978b290994db7a4fa9b99946fe2f890ce934a81"
+   "bytes": 1599,
+   "sha256": "dbb9d1c7dfcea9e406163e67c92ddd0218c9e24b93a020e0a253f055e7d8576e"
   },
   {
    "file": "LICENSES/three.js-MIT.txt",
@@ -230,8 +230,8 @@
   },
   {
    "file": "README.md",
-   "bytes": 5765,
-   "sha256": "342e81d256190298d05d0057a74e6c36452a123b8db82a390d0e48b9958d5fb3"
+   "bytes": 6019,
+   "sha256": "c96c5656579eccb52afc1b4d12a779ed3c90fb8ad70761565b6a86d0298cf533"
   },
   {
    "file": "scripts/build_data.py",
@@ -240,8 +240,8 @@
   },
   {
    "file": "scripts/build_pages.py",
-   "bytes": 5430,
-   "sha256": "6f6cfeb17af73de1515190c99f2b64beaf642da536bbca3b928dca1e5d11ec57"
+   "bytes": 5432,
+   "sha256": "abf7d393126f1964dfe453289ce73fcbc52c6de541adf4832450b79ae96bf8ea"
   },
   {
    "file": "scripts/build_reference.py",
@@ -350,8 +350,8 @@
   },
   {
    "file": "scripts/make_archive.py",
-   "bytes": 2207,
-   "sha256": "144add50cb59a7e2ec0376fdc3186607c7e571f7c77ab696064c3d98952b5db9"
+   "bytes": 2209,
+   "sha256": "b5ed2ff54c17916074527d64fa426cf6eac72e70a4ccfd5897bd3327324b5075"
   },
   {
    "file": "scripts/normals.py",
@@ -415,28 +415,28 @@
   },
   {
    "file": "src/extras.js",
-   "bytes": 92344,
-   "sha256": "56441e41bf88c3de4a006246e10828188ff1c86565c6f4bc79785c81e22dab65"
+   "bytes": 92346,
+   "sha256": "d90f656a43df0010f727ae33b6f3fc799103e523cfda442443124282ec37c702"
   },
   {
    "file": "src/guides.html",
-   "bytes": 12942,
-   "sha256": "ad1a6ff57545e0601a336c72b289e3f29c0257a9bafaafd728d89e4958d80b0c"
+   "bytes": 12944,
+   "sha256": "4089dd1dc50e314bbac8f9c395cc11701a9c1847dbe359a860f364e8802840cc"
   },
   {
    "file": "src/guides_es.html",
-   "bytes": 14327,
-   "sha256": "f6ef091a3a7b13d36dc3c1ca4ba9bfe48aecfe2d47b0489411e45a4d9805b411"
+   "bytes": 14329,
+   "sha256": "07c21047c3a8e68916a9558bf0c8f1c310f8cf56cf7bb06956694169dd02ed70"
   },
   {
    "file": "src/methods.html",
-   "bytes": 76553,
-   "sha256": "0c0a89451ccfb47982a9fb9953f72061ddad5bf7c9929de97a43bd0bb6b2d43c"
+   "bytes": 77297,
+   "sha256": "b2a31c2bd2c921efae51250c070b5e20e94e81669893893a56fd706ee6ffe5ba"
   },
   {
    "file": "src/reference.html",
-   "bytes": 19159,
-   "sha256": "813516b49778caab4fc243eb7193e2d39d2e8f449f50efd4916562c93dc48cbe"
+   "bytes": 19297,
+   "sha256": "a46ea7390dbbb87a2d6b3b145abd1e7db176982c2b5b2e6fc4f865203800cf25"
   },
   {
    "file": "src/template.html",
@@ -505,63 +505,63 @@
   },
   {
    "file": "Watershed Applegate River 11 30 26.html",
-   "bytes": 1790876,
-   "sha256": "ae45fa1fb4f6862eee3d75a56fe7bc92be5fe4e6f85f26b6217e575d89e4361c"
+   "bytes": 1790878,
+   "sha256": "1450079469f3f516b2c5ea5bc8d91e4684015c58d2ed6f3d2304318dec160c96"
   },
   {
    "file": "Watershed Ashland Creek 11 29 26.html",
-   "bytes": 1390897,
-   "sha256": "ccd9bbd6e106742090181b31201f33f7be7f820e4651ef3ff440e0d932768057"
+   "bytes": 1390899,
+   "sha256": "0530fb3cf6abd3a2a648d33a3437da67811b0814a60cc53931235da2c269ef32"
   },
   {
    "file": "Watershed Bear Creek 11 29 26.html",
-   "bytes": 2080392,
-   "sha256": "d50600a7a578c9c224859f8d67cc791f1502d34e349d6af1524a44a9cd736f5b"
+   "bytes": 2080394,
+   "sha256": "c3f30bb10e1bb0b8512c22c13921a2ef8e0e9512cb4234cf184a0b6c739c8c55"
   },
   {
    "file": "Watershed Evans Creek 11 30 26.html",
-   "bytes": 1691035,
-   "sha256": "3da63c334500fbfea9a3fafdda3830500c7f45aced394255aae2cbfc6b9d59f6"
+   "bytes": 1691037,
+   "sha256": "a9bb74cf897398b3ed659c373fe1049c27bbe40b072d5172ba0a06ebe6c6e7c5"
   },
   {
    "file": "Watershed guides 11 30 26.html",
-   "bytes": 13626,
-   "sha256": "dfa7735d59d680c0447a1f2045b2bd23bc446ff67b252f160914a46c27a9e875"
+   "bytes": 13628,
+   "sha256": "075290e44ce8e1111bf28302ac64b5a3ea629a9733157f1743b3886bd978be6a"
   },
   {
    "file": "Watershed guides Spanish 11 30 26.html",
-   "bytes": 14956,
-   "sha256": "6aee27575a87fadf0e21717039e26f5f59f3a71494708301506df6c597c81eca"
+   "bytes": 14958,
+   "sha256": "a71bd4ddfb853eb01da31228fc4d8085e39f4c5b52388ca7eb2d498bc4859aee"
   },
   {
    "file": "Watershed Illinois River 11 30 26.html",
-   "bytes": 2005107,
-   "sha256": "842e8e8c891bc4933e810f3cf65cee9879d6bdafb4bbd93f2f6a7260131bda54"
+   "bytes": 2005109,
+   "sha256": "154b0b95345de889cef098c31d1d706280cfcd858ed0d8b54bba05515a5666ed"
   },
   {
    "file": "Watershed Little Butte Creek 11 30 26.html",
-   "bytes": 1465750,
-   "sha256": "ace2bb1a54dafb7fe8c65323c9b81ad9edc95c1cdba966fcba7e6d7e1c243e04"
+   "bytes": 1465752,
+   "sha256": "e20634b1a00e994f991d988b3bba83374bf3155f8c55f96945a1740688e21641"
   },
   {
    "file": "Watershed methods 11 30 26.html",
-   "bytes": 77182,
-   "sha256": "94aabfbb8f350f87140f2284afdd764891b8d90fdcbf73326ce9b5b5e8df1166"
+   "bytes": 77926,
+   "sha256": "ae22645ba6f5ea2001d94e30178b382753969053c190ca1702aacc2a88cf7909"
   },
   {
    "file": "Watershed reference 12 1 26.html",
-   "bytes": 407998,
-   "sha256": "96f6e8e7c47b5ac2f280c5a648528a9a0454977b8f195fb6409746576e03a476"
+   "bytes": 408142,
+   "sha256": "60c0ed2dc9b5a310e8d1c9e2f0ed3dbd2e49e7a2bdafefd3fb2d52c48341931f"
   },
   {
    "file": "Watershed Rogue River 11 29 26.html",
-   "bytes": 3135263,
-   "sha256": "0be67c5b621eaac43e2b0230435305eefaae9a6f0914be19ef3d4ae4914a5f20"
+   "bytes": 3135265,
+   "sha256": "5cf9a079f532cc1552d0c0aa4861db9966be2f504489928a05983c0ea7942d03"
   },
   {
    "file": "Watershed Wagner Creek 11 29 26.html",
-   "bytes": 1626794,
-   "sha256": "51a9303eed734d7b6ed42650fbb91399b5a0940ae989f603e0224f18c6ea3e73"
+   "bytes": 1626796,
+   "sha256": "5688f42beae359db4b0160c01b1d19a4b2ed2ed2635c367a265d25cbfedb055b"
   }
  ]
 }

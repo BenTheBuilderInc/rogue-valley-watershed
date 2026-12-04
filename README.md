@@ -1,8 +1,10 @@
 # Rogue Valley watershed leaf simulator
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24811286.svg)](https://doi.org/10.5281/zenodo.24811286)
+
 Interactive 3D pages for eight watersheds of the Rogue River basin in southern Oregon: Rogue River, Bear Creek, Ashland Creek, Wagner Creek, Applegate River, Illinois River, Little Butte Creek and Evans Creek. Drop a leaf on the map or search a place. The leaf runs downhill to the nearest mapped stream, then floats to the Rogue and the Pacific. The stream card shows flow, speed, today against normal, travel times with a range, fish, modeled August water temperature and the next drinking-water intake downstream. Every number names its source and date.
 
-Version 2.6, December 3, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
+Version 2.6.1, December 3, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
 
 ## Open the pages
 
@@ -56,7 +58,9 @@ Not an official product of USGS, NOAA, EPA, USDA, the US Census Bureau, the Stat
 
 ## How to cite
 
-Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.6) [Computer software]. https://github.com/BenTheBuilderInc/rogue-valley-watershed (a Zenodo DOI will be added with the first archived release)
+Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.6.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24811286
+
+This DOI always points to the latest version; each version also has its own DOI on the [Zenodo record](https://doi.org/10.5281/zenodo.24811286). Source: https://github.com/BenTheBuilderInc/rogue-valley-watershed
 
 GitHub shows a "Cite this repository" button from [CITATION.cff](CITATION.cff); metadata is also in [codemeta.json](codemeta.json). Please also cite the data you use, for example USGS NHDPlus V2 (McKay et al., 2012), NorWeST (Isaak et al., 2016, https://doi.org/10.2737/RDS-2016-0033) and StreamCat (Hill et al., 2016, https://doi.org/10.1111/1752-1688.12372).
 

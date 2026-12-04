@@ -1,8 +1,7 @@
-# After the first Zenodo release, add the concept DOI below.
 cff-version: 1.2.0
 message: "If you use these watershed pages, their code or their processed data, please cite them as below, and also cite the underlying data sources listed on the methods page and in THIRD_PARTY_NOTICES.md."
 title: "Rogue Valley watershed leaf simulator"
-version: "2.6"
+version: "2.6.1"
 date-released: "2026-12-03"
 type: software
 authors:
@@ -23,12 +22,11 @@ license: MIT
 license-url: "https://opensource.org/license/mit"
 repository-code: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
 url: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
-# After the first Zenodo release, add the concept DOI (the one that always points to the latest version):
-# identifiers:
-#   - type: doi
-#     value: "10.5281/zenodo.0000000"
-#     description: "Concept DOI for all versions (Zenodo)"
-# doi: "10.5281/zenodo.0000000"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24811286"
+    description: "Concept DOI for all versions (Zenodo)"
+doi: "10.5281/zenodo.24811286"
 abstract: >-
   Interactive 3D pages for eight Rogue basin watersheds in Oregon (Rogue River, Bear Creek, Ashland Creek, Wagner Creek,
   Applegate River, Illinois River, Little Butte Creek, Evans Creek). A dropped leaf follows the stream network to the

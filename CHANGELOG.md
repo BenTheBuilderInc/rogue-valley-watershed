@@ -2,6 +2,9 @@
 
 Version history is on the methods page. Below, each rebuild (by hand or the weekly task) adds a dated entry.
 
+## 2026-12-03, version 2.6.1 (by hand)
+- Zenodo DOI added: concept DOI 10.5281/zenodo.24811286 (https://doi.org/10.5281/zenodo.24811286, cites all versions; version 2.6 is 10.5281/zenodo.24811287), Zenodo record https://zenodo.org/records/24811287. Added to CITATION.cff (`doi`, `identifiers`), codemeta.json (`identifier`), README (citation and DOI badge), LICENSE-DATA.md, the methods page "How to cite" and "Data availability", and the reference page "How to cite this page". Version label 2.6.1 in the pages, guides, methods page and archive. No change to the model, data or pages otherwise.
+
 ## 2026-12-03, checks after the USGS move
 - Gauge list rebuilt from the USGS Water Data API (`fetch_misc.py gauges`, run in memory): the same 22 gauges and daily-median periods as before; medians within 0.0% to 0.6% of USGS's published values. The selection keeps gauges with readings in the last 3 years (Rogue above Prospect stopped in June 2024 but sets typical-month flows).
 - First accuracy-log entry (`flow_test.py log`): 132 rows, 22 gauges, Nov 26 to Dec 2, 2026; median error 27% across all gauges.
