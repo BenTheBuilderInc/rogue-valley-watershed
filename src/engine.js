@@ -115,6 +115,8 @@
   // instead of being left out, so the river below it is not scaled again by another gauge's ratio.
   const GSEG = new Set(D.gauges.map((G) => G.seg));                     // a gauge on a lake segment measures the release
   const UPS = []; for (let i = 0; i < NSEG; i++) { const d = S.dn[i]; if (d >= 0 && (S.lake[i] < 0 || GSEG.has(i))) (UPS[d] = UPS[d] || []).push(i); }
+  // v2.6.4: every segment's upstream segments, lakes included (for the flow just below a gauge, below).
+  const UPA = []; for (let i = 0; i < NSEG; i++) { const d = S.dn[i]; if (d >= 0) (UPA[d] = UPA[d] || []).push(i); }
   const ORD = (() => {                                                    // segments ordered upstream first
     const nUp = new Int32Array(NSEG); for (let i = 0; i < NSEG; i++) if (S.dn[i] >= 0) nUp[S.dn[i]]++;
     const out = []; for (let i = 0; i < NSEG; i++) if (!nUp[i]) out.push(i);
@@ -161,6 +163,11 @@
       const incO = obs[g] - ud.reduce((s, k) => s + obs[k], 0);
       return ud.length && incE > 0.05 * gq(g) && incO > 0 ? Math.min(Math.max(incO / incE, 0.03), 30) : ratios[g];
     });
+    // v2.6.4: below the last gauge, EROM's flow at a gauge is taken just below it (the next segment less its other
+    // inflows), because EROM's gauge segment may not be gauge-adjusted: Agness 6,720 cfs, the next segment 10,245 (February).
+    const gqBelow = (g) => { const j = D.gauges[g].seg >= 0 ? S.dn[D.gauges[g].seg] : -1; if (j < 0) return gq(g);
+      let e = D.q[j][m] || D.q[j][0] || 0.01; for (const x of UPA[j] || []) if (x !== D.gauges[g].seg) e -= D.q[x][m] || D.q[x][0] || 0.01;
+      return Math.max(gq(g), e); };
     const US = D.usets || [[]];
     const atG = new Int16Array(NSEG).fill(-1); D.gauges.forEach((G, g) => { if (has[g] && G.seg >= 0) atG[G.seg] = g; });
     for (let i = 0; i < NSEG; i++) {
@@ -169,8 +176,8 @@
       const lb = LB ? LB[i * 13 + m] : NaN;
       let q = lb === lb ? q0 * Math.exp(lb) * anom[d] : q0 * ratios[d];
       if (u.length) {
-        const eU = u.reduce((s, k) => s + gq(k), 0), oU = u.reduce((s, k) => s + obs[k], 0);
-        q = Math.max(oU + (u.includes(d) ? anom[d] : rInc[d]) * Math.max(q0 - eU, 0), 0.01 * q0);
+        const below = u.includes(d), eU = u.reduce((s, k) => s + (below ? gqBelow(k) : gq(k)), 0), oU = u.reduce((s, k) => s + obs[k], 0);
+        q = Math.max(oU + (below ? anom[d] : rInc[d]) * Math.max(q0 - eU, 0), 0.01 * q0);
       }
       if (atG[i] >= 0) q = obs[atG[i]];                                   // a gauge's own stream carries its reading
       state.Q[i] = q * state.mult;

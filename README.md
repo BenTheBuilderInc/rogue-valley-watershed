@@ -4,7 +4,7 @@
 
 Interactive 3D pages for eight watersheds of the Rogue River basin in southern Oregon: Rogue River, Bear Creek, Ashland Creek, Wagner Creek, Applegate River, Illinois River, Little Butte Creek and Evans Creek. Drop a leaf on the map or search a place. The leaf runs downhill to the nearest mapped stream, then floats to the Rogue and the Pacific. The stream card shows flow, speed, today against normal, travel times with a range, fish, modeled August water temperature and the next drinking-water intake downstream. Every number names its source and date.
 
-Version 2.6.3, December 4, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
+Version 2.6.4, December 4, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
 
 ## Open the pages
 
@@ -60,7 +60,7 @@ Not an official product of USGS, NOAA, EPA, USDA, the US Census Bureau, the Stat
 
 ## How to cite
 
-Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.6.3) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24811286
+Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.6.4) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24811286
 
 This DOI always points to the latest version; each version also has its own DOI on the [Zenodo record](https://doi.org/10.5281/zenodo.24811286). Source: https://github.com/BenTheBuilderInc/rogue-valley-watershed
 
