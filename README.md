@@ -8,7 +8,7 @@ Version 2.6.4, December 4, 2026. [How to cite](#how-to-cite) · [Methods](Waters
 
 ## Open the pages
 
-**Online:** https://benthebuilderinc.github.io/rogue-valley-watershed/ (built from this repository by `.github/workflows/pages.yml` and `.github/scripts/build_site.py` on every push to main; each page has its own address, for example `/rogue-river/` or `/guides/es/`).
+**Online:** https://watershed.benthebuilderinc.com/ (built from this repository by `.github/workflows/pages.yml` and `.github/scripts/build_site.py` on every push to main; each page has its own address, for example `/rogue-river/` or `/guides/es/`).
 
 Each page is one self-contained HTML file. Download the repository (or the Zenodo archive) and open any `Watershed <name>.html` in a current browser with WebGL. The terrain and streams work offline; live gauges, forecasts and reference layers need an internet connection. "Use my location" needs the page to be served over https.
 

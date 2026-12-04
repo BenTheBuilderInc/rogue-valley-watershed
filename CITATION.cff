@@ -21,7 +21,7 @@ contact:
 license: MIT
 license-url: "https://opensource.org/license/mit"
 repository-code: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
-url: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
+url: "https://watershed.benthebuilderinc.com/"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24811286"

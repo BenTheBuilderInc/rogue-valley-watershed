@@ -155,8 +155,7 @@ def main():
 
     nf = """<p class="meta">Ben The Builder Inc</p>
 <h1>Page not found</h1>
-<p>This address has no page. The watershed maps are listed on the <a id="home" href="https://benthebuilderinc.github.io/rogue-valley-watershed/">start page</a>.</p>
-<script>(function(){var p=location.pathname,b=p.indexOf("/rogue-valley-watershed/")===0?"/rogue-valley-watershed/":"/";document.getElementById("home").setAttribute("href",b);})();</script>"""
+<p>This address has no page. The watershed maps are listed on the <a id="home" href="https://watershed.benthebuilderinc.com/">start page</a>.</p>"""
     (out / "404.html").write_text(page("Page not found | Rogue Valley watershed leaf simulator", nf), encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     n_files = sum(1 for p in out.rglob("*") if p.is_file())

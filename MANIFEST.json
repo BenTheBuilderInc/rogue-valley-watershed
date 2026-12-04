@@ -5,8 +5,8 @@
  "files": [
   {
    "file": ".github/scripts/build_site.py",
-   "bytes": 11777,
-   "sha256": "85408aa6a3efa7ab56395b79fd0be753969468990d844ba9bc6034fda444bb0b"
+   "bytes": 11569,
+   "sha256": "7e7821456847bfad62602e6b8907c8ec3bb49a000af219b929e5acf1c12c8d69"
   },
   {
    "file": ".github/workflows/pages.yml",
@@ -65,13 +65,13 @@
   },
   {
    "file": "CITATION.cff",
-   "bytes": 4322,
-   "sha256": "605b47d9dc10942516b23db4a7cadfa6d2bba335cc148f256b610d8adc73a9c9"
+   "bytes": 4303,
+   "sha256": "410e68eb3242dfa6db2a6b669a5fac946c835e07754520958df06d114e7b275f"
   },
   {
    "file": "codemeta.json",
-   "bytes": 3081,
-   "sha256": "92e49a4cbabca20c1e6de6dd28b09ad7bc95177dc8005982b8dcc1390f9138aa"
+   "bytes": 3133,
+   "sha256": "4495d29b65f7ec5234d34762dbbd49f313714d4eb2da0dfa7c5f9994025209dc"
   },
   {
    "file": "data/accuracy_log.csv",
@@ -240,8 +240,8 @@
   },
   {
    "file": "README.md",
-   "bytes": 6289,
-   "sha256": "415ef93167160622279a64b5b489cde25eec6431ca8dac5733d9cd120d85be42"
+   "bytes": 6270,
+   "sha256": "c1b90d2b77aa1172ac85134b8438a87e20ff80a7fea89a2c3ad4bd37db598833"
   },
   {
    "file": "scripts/build_data.py",

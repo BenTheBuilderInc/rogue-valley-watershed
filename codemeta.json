@@ -37,6 +37,7 @@
     "name": "Ben The Builder Inc",
     "email": "office@benthebuilderinc.com"
   },
+  "url": "https://watershed.benthebuilderinc.com/",
   "codeRepository": "https://github.com/BenTheBuilderInc/rogue-valley-watershed",
   "issueTracker": "https://github.com/BenTheBuilderInc/rogue-valley-watershed/issues",
   "readme": "https://github.com/BenTheBuilderInc/rogue-valley-watershed/blob/main/README.md",
