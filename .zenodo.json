@@ -1,0 +1,44 @@
+{
+  "title": "Rogue Valley watershed leaf simulator",
+  "upload_type": "software",
+  "description": "<p>Interactive 3D pages for eight Rogue basin watersheds in Oregon (Rogue River, Bear Creek, Ashland Creek, Wagner Creek, Applegate River, Illinois River, Little Butte Creek, Evans Creek). A dropped leaf follows the stream network to the Pacific with travel times from USGS NHDPlus EROM speeds scaled by live USGS gauges. The deposit holds the pages, their source, the build and check scripts, the processed data per watershed, the small reference data files, property tests, and a SHA-256 manifest.</p><p>Code: MIT license. Page text and processed data: CC BY 4.0. Third-party data keep their own terms (see THIRD_PARTY_NOTICES.md). Address points come from the statewide Oregon Address Points (GEOHub).</p><p>Not an official product of any agency named in the pages; no endorsement is implied.</p>",
+  "creators": [
+    {
+      "name": "Ben The Builder Inc",
+      "affiliation": "Ben The Builder Inc, Ashland, Oregon"
+    }
+  ],
+  "license": "mit",
+  "access_right": "open",
+  "keywords": [
+    "hydrology",
+    "watershed",
+    "Rogue River",
+    "travel time",
+    "NHDPlus",
+    "stream temperature",
+    "Oregon"
+  ],
+  "language": "eng",
+  "notes": "Code under MIT; page text and processed data under CC BY 4.0 (LICENSE-DATA.md). Please also cite the underlying data sources listed on the methods page.",
+  "related_identifiers": [
+    {
+      "identifier": "10.2737/RDS-2016-0033",
+      "relation": "references",
+      "resource_type": "dataset",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1111/1752-1688.12372",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1029/2018GC007467",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ]
+}

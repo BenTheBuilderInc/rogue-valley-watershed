@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watershed reference | Ben The Builder Inc</title>
+<meta name="description" content="Reference tables for the Rogue Valley watershed pages: every stream reach with August stream temperature and watershed land use, gauge low-flow and flood statistics, public drinking-water intakes, a glossary and further reading.">
+<style>
+  :root { --text: #1b2329; --muted: #4f5d68; --line: #d5dde3; --bg: #ffffff; --accent: #8a5a00; --box: #f3f5f7; --warm: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --text: #e6edf2; --muted: #b3c0ca; --line: #34424d; --bg: #11181f; --accent: #f4b74a; --box: #1b2630; --warm: #ff8a80; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 Aptos, Calibri, "Segoe UI", Arial, sans-serif; }
+  main { max-inline-size: 72rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: .5rem 0; }
+  h2 { font-size: 1.3rem; margin: 2.2rem 0 .4rem; border-block-start: 1px solid var(--line); padding-block-start: 1rem; }
+  h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+  a { color: var(--accent); }
+  nav a, .toc a { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: 0 .7rem; margin: 0 .3rem .3rem 0; border: 1px solid var(--line); border-radius: 2rem; text-decoration: none; }
+  .muted, .small { color: var(--muted); font-size: .9rem; }
+  .box { background: var(--box); border-radius: .5rem; padding: .7rem .9rem; }
+  .scroll { overflow-x: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: .4rem; }
+  table { border-collapse: collapse; font-size: .9rem; min-inline-size: 100%; }
+  th, td { padding: .35rem .5rem; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+  th { background: var(--box); position: sticky; top: 0; font-weight: 600; }
+  td.n, th.n { text-align: end; white-space: nowrap; }
+  .controls { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin: .6rem 0; }
+  .controls label { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); }
+  select, input, button { font: inherit; min-block-size: 2.75rem; padding: 0 .6rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--bg); color: var(--text); }
+  input { min-inline-size: 14rem; }
+  button { cursor: pointer; }
+  dl.gl div { margin-block: .5rem; } dl.gl dt { font-weight: 600; } dl.gl dd { margin: 0; }
+  .hot { color: var(--warm); font-weight: 600; }
+  li { margin-block: .25rem; }
+</style>
+</head>
+<body>
+<main>
+<p class="muted">Ben The Builder Inc, Ashland, Oregon. Version {{VERSION}}.</p>
+<h1>Watershed reference tables</h1>
+<p>Reference data behind the watershed maps, for all of the Rogue River basin in one place. Every number names its source and date. The maps:</p>
+<nav aria-label="Watershed maps">{{NAV}}</nav>
+<p class="toc"><a href="#streams">Stream lookup</a><a href="#gauges">Gauge flow statistics</a><a href="#intakes">Drinking-water intakes</a><a href="#glossary">Glossary</a><a href="#reading">Further reading</a><a href="#sources">Sources</a></p>
+
+<h2 id="streams">Stream lookup</h2>
+<p>Every stream reach (NHDPlus V2 segment, about 1 to 3 km long) in the Rogue basin, with its modeled August water temperature (USFS NorWeST) and figures for all the land that drains to it (EPA StreamCat). Choose a watershed and a stream, or type a COMID. The "Stream ID" link on a map's stream card opens this table at that reach.</p>
+<div class="controls">
+  <label for="fpage">Watershed<select id="fpage"></select></label>
+  <label for="fname">Stream name<input id="fname" list="names" placeholder="e.g. Ashland Creek" autocomplete="off"></label>
+  <datalist id="names"></datalist>
+  <label for="fcomid">or COMID<input id="fcomid" inputmode="numeric" placeholder="e.g. 23931062" style="min-inline-size:9rem"></label>
+  <button id="fgo" type="button">Show</button>
+</div>
+<p id="fsum" class="small" aria-live="polite"></p>
+<div class="scroll"><table id="ftab"></table></div>
+<div class="controls"><button id="dlrows" type="button">Download these reaches (CSV)</button><button id="dlall" type="button">Download all 4,001 reaches (CSV)</button></div>
+<p class="small">Temperature: the August mean, modeled, not measured. 1993-2011 is the baseline; 2040s and 2080s are NorWeST's A1B climate scenarios. <span class="hot">Red</span> marks a baseline above 18 °C (64 °F), Oregon's limit where salmon and trout rear and migrate (7-day average of daily highs, OAR 340-041-0028; the model's August mean is a different measure, so this is a flag, not a finding). "Upstream" columns cover all the land draining to the reach; "local" is the reach's own catchment. A dash means no value: NorWeST covers 3,297 of the 4,001 reaches (the gaps are mostly short connectors and lake paths), and StreamCat 3,959 (the rest have no catchment). Ashland and Wagner Creek maps draw finer NHDPlus HR lines; their values here are for the V2 reach those lines belong to.</p>
+
+<h2 id="gauges">Gauge flow statistics</h2>
+<p>Low flows, typical flows and flood sizes at the 22 USGS gauges the maps use, in cubic feet per second. "USGS published" values come from USGS GageStats with their own years of record; "worked out here" uses USGS approved daily flows with one method for all gauges, mostly 1981 onward (after Lost Creek and Applegate dams). The two can differ a lot on dammed rivers, because the years differ: always read the years with the number.</p>
+<div class="scroll"><table id="gtab"></table></div>
+<p class="small" id="gnote"></p>
+
+<h2 id="intakes">Public drinking-water intakes</h2>
+<p>Public water systems that take water from a stream or lake in the Rogue basin, placed at town or plant level only (no intake coordinates are stored, on purpose). On a map, the stream card names the next intake downstream of a dropped leaf and how long the water takes to reach it: useful for thinking about spills and storm drains. Most towns that buy water from these systems are listed under "Who buys from whom".</p>
+<div class="scroll"><table id="itab"></table></div>
+<h3>Who buys from whom</h3><ul id="ibuy"></ul>
+<h3>Not on the list</h3><ul id="inot"></ul>
+
+<h2 id="glossary">Glossary</h2>
+<dl class="gl" id="glist"></dl>
+
+<h2 id="reading">Further reading</h2>
+<ul id="rlist"></ul>
+
+<h2 id="sources">Sources and how this page is made</h2>
+<p class="box"><strong>How to cite this page:</strong> Ben The Builder Inc. (2026). <em>Rogue Valley watershed reference tables</em> (Version {{VERSION}}). Ashland, Oregon. Please also cite the sources below for the numbers you use: Isaak et al. (2017) for temperatures and Hill et al. (2016) for StreamCat figures; full references are on the methods page.</p>
+<ul id="slist"></ul>
+<p>Method, every map layer and known limits: <a href="{{METHODS}}">methods page</a>. Plain-language guides: <a href="{{GUIDES}}">English</a>, <a href="{{GUIDES_ES}}" hreflang="es" lang="es">español</a>.</p>
+<p class="small">Estimates and published statistics, not engineering or legal advice. Not for emergency decisions: in an emergency call 911, and for spills call the Oregon Emergency Response System, 1-800-452-0311.</p>
+</main>
+<script>
+const R = {{DATA}};
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const A = (u, t) => `<a href="${esc(u)}" rel="noopener">${esc(t)}</a>`;
+  const n0 = (x) => x == null ? "–" : Math.round(x).toLocaleString("en-US");
+  const n1 = (x) => x == null ? "–" : (+x).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  const fC = (c) => c == null ? "–" : `${c.toFixed(1)} °C (${(c * 9 / 5 + 32).toFixed(0)} °F)`;
+  const SC = R.streamcat.fields.map((f) => f.key); const si = (k) => SC.indexOf(k);
+  // ---------- stream lookup ----------
+  const PG = R.pages; const fp = $("fpage");
+  fp.innerHTML = `<option value="">All of the Rogue basin</option>` + PG.map((p, i) => `<option value="${i}">${esc(p[1])}${p[0] === "rogue" ? " (main stem and other tributaries)" : ""}</option>`).join("");
+  function namesFor(pi) {
+    const s = new Set(); for (const r of R.rows) if (R.names[r[1]] && (pi === "" || r[2] === +pi)) s.add(R.names[r[1]]);
+    $("names").innerHTML = [...s].sort().map((n) => `<option value="${esc(n)}">`).join("");
+  }
+  const head = `<thead><tr><th>Stream</th><th class="n">COMID</th><th class="n">Miles to Rogue mouth</th><th class="n">Draining to it, sq mi</th><th class="n">Order</th>` +
+    `<th class="n">August water temp 1993-2011</th><th class="n">2040s</th><th class="n">2080s</th>` +
+    `<th class="n">Forest upstream</th><th class="n">Forest local</th><th class="n">Developed</th><th class="n">Farm and pasture</th><th class="n">Impervious</th><th class="n">Wetland</th>` +
+    `<th class="n">Roads, mi per sq mi</th><th class="n">Dams per 100 sq mi</th><th class="n">Rain and snow, in/yr</th><th class="n">Groundwater share of flow</th><th class="n">Mean elevation, ft</th><th>Map</th></tr></thead>`;
+  const pct = (m, k) => m ? `${n1(m[si(k)])}%` : "–";
+  function row(r) {
+    const t = r[6] || [], m = r[7]; const pg = PG[r[2]];
+    return `<tr id="c${r[0]}"><td>${esc(R.names[r[1]] || "Unnamed")}</td><td class="n">${r[0]}</td><td class="n">${n1(r[3])}</td><td class="n">${n1(r[4] * 0.386102)}</td><td class="n">${r[5]}</td>` +
+      `<td class="n${t[0] > 18 ? " hot" : ""}">${fC(t[0])}</td><td class="n">${fC(t[1])}</td><td class="n">${fC(t[2])}</td>` +
+      `<td class="n">${pct(m, "forest_ws")}</td><td class="n">${pct(m, "forest_cat")}</td><td class="n">${pct(m, "urban_ws")}</td><td class="n">${pct(m, "ag_ws")}</td><td class="n">${pct(m, "imperv_ws")}</td><td class="n">${pct(m, "wetland_ws")}</td>` +
+      `<td class="n">${m ? n1(m[si("road_ws")] * 1.609344) : "–"}</td><td class="n">${m ? n1(m[si("dam_ws")] * 258.999) : "–"}</td><td class="n">${m ? n0(m[si("precip_ws")] / 25.4) : "–"}</td><td class="n">${pct(m, "bfi_ws")}</td><td class="n">${m ? n0(m[si("elev_ws")] * 3.28084) : "–"}</td>` +
+      `<td><a href="${esc(pg[2])}">${esc(pg[1])}</a></td></tr>`;
+  }
+  function show(sel) {
+    let rows = R.rows.filter(sel).sort((a, b) => b[3] - a[3]);      // upstream first
+    shown = rows;
+    const n = rows.length, cap = 400; rows = rows.slice(0, cap);
+    $("ftab").innerHTML = head + `<tbody>${rows.map(row).join("")}</tbody>`;
+    const tt = rows.filter((r) => r[6] && r[6][0] != null).map((r) => r[6][0]);
+    $("fsum").textContent = !n ? "No reach matches." : `${n.toLocaleString("en-US")} reach${n === 1 ? "" : "es"}${n > cap ? `, first ${cap} shown (upstream first)` : ", upstream first"}.` +
+      (tt.length ? ` August water temperature 1993-2011: ${Math.min(...tt).toFixed(1)} to ${Math.max(...tt).toFixed(1)} °C.` : "");
+    return rows;
+  }
+  function go() {
+    const c = +$("fcomid").value.trim(); const nm = $("fname").value.trim().toLowerCase(); const pi = fp.value;
+    if (c) { const r = R.rows.find((x) => x[0] === c); show((x) => !r ? false : R.names[r[1]] ? x[1] === r[1] && x[2] === r[2] : x === r);     // the whole named stream, or the one unnamed reach
+      const el = document.getElementById("c" + c); if (el) { el.style.outline = "2px solid var(--accent)"; el.scrollIntoView({ block: "nearest" }); } else $("fsum").textContent = "That COMID is not a Rogue basin reach in NHDPlus V2."; return; }
+    show((x) => (pi === "" || x[2] === +pi) && (!nm || (R.names[x[1]] || "").toLowerCase() === nm));
+  }
+  // CSV downloads: source units (degrees C, percent, km per km2, dams per km2, mm, m), one row per reach
+  let shown = [];
+  const csvq = (v) => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  function csv(rows) {
+    const hd = ["comid", "stream", "map_page", "miles_to_rogue_mouth", "drainage_area_sq_mi", "stream_order", "aug_temp_1993_2011_c", "aug_temp_2040s_c", "aug_temp_2080s_c"]
+      .concat(R.streamcat.fields.map((f) => `${f.key}_${f.units.replace("%", "pct").replace(/[^a-z0-9]+/gi, "_").replace(/_$/, "")}`.toLowerCase()));
+    const lines = [`# Watershed reference tables, version ${R.version}. NorWeST (Isaak et al. 2017, modeled August mean) and EPA StreamCat (Hill et al. 2016), pulled Nov 30, 2026. Blank = no value.`, hd.join(",")];
+    for (const r of rows) { const t = r[6] || [], m = r[7] || []; lines.push([r[0], R.names[r[1]] || "", PG[r[2]][1], r[3], (r[4] * 0.386102).toFixed(2), r[5], t[0], t[1], t[2]].concat(R.streamcat.fields.map((_, k) => m[k])).map(csvq).join(",")); }
+    return lines.join("\r\n");
+  }
+  function save(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0); }
+  $("dlrows").addEventListener("click", () => save("Watershed reference reaches shown.csv", csv(shown)));
+  $("dlall").addEventListener("click", () => save("Watershed reference all reaches.csv", csv(R.rows.slice().sort((a, b) => a[0] - b[0]))));
+  fp.addEventListener("change", () => { namesFor(fp.value); $("fname").value = ""; go(); });
+  $("fgo").addEventListener("click", go);
+  for (const id of ["fname", "fcomid"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  const h = new URLSearchParams(location.hash.slice(1));
+  namesFor("");
+  if (h.get("comid")) { $("fcomid").value = h.get("comid"); go(); }
+  else if (h.get("stream")) { $("fname").value = h.get("stream"); go(); }
+  else { $("fname").value = "Rogue River"; go(); }
+  // ---------- gauge statistics ----------
+  const G = R.gstats, GM = G.meta; const cit = (id) => GM.citations[id];
+  const pub = (s, k) => { const v = s.pub && s.pub[k]; return v ? `${n0(v[0])}<br><span class="small">${v[1]} yr, ${A(cit(v[2]).url, "ref " + v[2])}</span>` : "–"; };
+  const calc = (s, k) => s.calc && s.calc[k] != null ? n0(s.calc[k]) : "–";
+  $("gtab").innerHTML = `<thead><tr><th>Gauge</th><th class="n">Draining to it, sq mi</th><th>Statistic</th><th class="n">Mean flow</th><th class="n">Flow exceeded 90% of days (Q90)</th><th class="n">Median flow (Q50)</th><th class="n">Flow exceeded 10% of days (Q10)</th><th class="n">7-day low, 1 year in 2 (7Q2)</th><th class="n">7-day low, 1 year in 10 (7Q10)</th><th class="n">Flood, 1 year in 2</th><th class="n">1 year in 10</th><th class="n">1 year in 100</th><th>Largest recorded</th></tr></thead><tbody>` +
+    Object.entries(G.g).map(([id, s]) => {
+      const nm = esc(s.name.replace(/, OR$/, "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Nr|Near|At|Below|Above|Blw|Abv)\b/g, (w) => w.toLowerCase()));
+      const top = s.fl ? `${n0(s.fl.q)} cfs, ${esc(s.fl.date)}${s.flyrs ? `<br><span class="small">peaks ${esc(s.flyrs.join(" to "))}</span>` : ""}` : "–";
+      const lab = `${A(`https://waterdata.usgs.gov/monitoring-location/USGS-${id}/`, "USGS " + id)}<br>${nm}${s.regulated ? '<br><span class="small">below a dam (regulated)</span>' : ""}`;
+      return `<tr><td rowspan="2">${lab}</td><td class="n" rowspan="2">${n0(s.da)}</td><td>USGS published</td>` + ["qa", "q90", "q50", "q10", "q7_2", "q7_10", "pk2yr", "pk10yr", "pk100yr"].map((k) => `<td class="n">${pub(s, k)}</td>`).join("") + `<td rowspan="2">${top}</td></tr>` +
+        `<tr><td>Worked out here, ${esc(s.calc ? s.calc.years : "")}</td>` + ["qa", "q90", "q50", "q10", "q7_2", "q7_10"].map((k) => `<td class="n">${calc(s, k)}</td>`).join("") + `<td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>`;
+    }).join("") + "</tbody>";
+  $("gnote").innerHTML = `Published: ${A(GM.sources.pub.replace("{id}", ""), "USGS GageStats")}, references ` + Object.entries(GM.citations).map(([k, c]) => `${k}: ${A(c.url, c.title)}`).join("; ") +
+    `. Worked out here: ${esc(GM.calc_method)} From ${A("https://waterservices.usgs.gov/", "USGS daily values")}, pulled ${esc(GM.pulled)}. Flood sizes are USGS published only; the maps' gauge list also shows a station flood-frequency fit. Largest recorded: USGS annual peak record (fetch_floods.py). Star Gulch goes dry, so its 7-day lows are blank.`;
+  // ---------- intakes ----------
+  const I = R.intakes; const ty = I.meta.type_codes;
+  $("itab").innerHTML = `<thead><tr><th>Water system</th><th>Town</th><th>Takes water from</th><th>Where</th><th class="n">River mile</th><th class="n">People served</th><th>Source type</th><th>Notes and sources</th></tr></thead><tbody>` +
+    I.intakes.map((x) => `<tr><td>${esc(x.system)}<br><span class="small">${esc(x.pws)}</span></td><td>${esc(x.town)}</td><td>${esc(x.water)}</td><td>${esc(x.where)}</td><td class="n">${x.rm ? n1(x.rm) : "–"}</td><td class="n">${n0(x.pop)}</td>` +
+      `<td>${esc(x.type.split(",").map((t) => ty[t.trim()] || t.trim()).join(", "))}</td><td>${esc(x.note)} ${x.src.map((u, k) => A(u, k ? "DEQ" : "OHA")).join(", ")}</td></tr>`).join("") + "</tbody>";
+  $("ibuy").innerHTML = Object.entries(I.buyers).map(([s, b]) => `<li><b>${esc(s)}</b> sells to ${esc(b.join("; "))}.</li>`).join("");
+  $("inot").innerHTML = `<li>Groundwater only (not an intake): ${esc(I.groundwater_only.join("; "))}.</li><li>Small surface systems listed but not placed: ${esc(I.small_surface_systems_not_placed.join("; "))}.</li>` +
+    `<li>Sources: ${Object.entries(I.meta.sources).map(([t, u]) => A(u, t)).join("; ")}. Pulled ${esc(I.meta.pulled)}. ${esc(I.meta.rule)}</li>`;
+  // ---------- glossary and reading ----------
+  $("glist").innerHTML = R.glossary.terms.map((t) => `<div><dt>${esc(t.term)}</dt><dd>${esc(t.def)}</dd></div>`).join("");
+  $("rlist").innerHTML = R.glossary.reading.map((r) => `<li>${A(r.url, r.title)} <span class="small">(${esc(r.org)})</span></li>`).join("") + `<li class="small">Links checked ${esc(R.glossary.meta.pulled)}: ${R.glossary.meta.links_ok} of ${R.glossary.meta.links_checked} answered.</li>`;
+  // ---------- sources ----------
+  const N = R.norwest, S = R.streamcat;
+  $("slist").innerHTML = [
+    `Stream reaches: USGS NHDPlus V2 flowlines (COMID, name, length to the mouth, drainage area, stream order), pulled Nov 29, 2026.`,
+    `August water temperature: ${A(N.landing, "USFS NorWeST")} (${A(N.data_doi, "data")}, ${A(N.url, "map service")}), ${esc(N.method)}, pulled ${esc(N.pulled)}. ${N.comids_with_data.toLocaleString("en-US")} of ${N.comids_asked.toLocaleString("en-US")} reaches have a value. Modeled, not measured.`,
+    `Land use and watershed figures: ${A(S.landing, "EPA StreamCat")} (${A(S.url, "API")}), NLCD 2019 land cover, PRISM 1991-2020 precipitation, pulled ${esc(S.pulled)}. ${esc(S.note)}`,
+    `Gauge statistics, intakes, glossary: see each section. All were pulled Nov 30, 2026 by the ref_*.py scripts and checked against their sources (methods page).`,
+  ].map((s) => `<li>${s}</li>`).join("");
+})();
+</script>
+</body>
+</html>

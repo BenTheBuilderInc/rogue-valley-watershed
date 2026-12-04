@@ -1,0 +1,103 @@
+# After the first Zenodo release, add the concept DOI below.
+cff-version: 1.2.0
+message: "If you use these watershed pages, their code or their processed data, please cite them as below, and also cite the underlying data sources listed on the methods page and in THIRD_PARTY_NOTICES.md."
+title: "Rogue Valley watershed leaf simulator"
+version: "2.6"
+date-released: "2026-12-03"
+type: software
+authors:
+  - name: "Ben The Builder Inc"
+    city: "Ashland"
+    region: "Oregon"
+    country: "US"
+    website: "https://benthebuilderinc.com"
+    email: "office@benthebuilderinc.com"
+# If Ben wants named people as authors too (gives ORCID credit), add them here, for example:
+#  - given-names: "Benyamin"
+#    family-names: "Treiger"
+#    orcid: "https://orcid.org/0000-0000-0000-0000"
+contact:
+  - name: "Ben The Builder Inc"
+    email: "office@benthebuilderinc.com"
+license: MIT
+license-url: "https://opensource.org/license/mit"
+repository-code: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
+url: "https://github.com/BenTheBuilderInc/rogue-valley-watershed"
+# After the first Zenodo release, add the concept DOI (the one that always points to the latest version):
+# identifiers:
+#   - type: doi
+#     value: "10.5281/zenodo.0000000"
+#     description: "Concept DOI for all versions (Zenodo)"
+# doi: "10.5281/zenodo.0000000"
+abstract: >-
+  Interactive 3D pages for eight Rogue basin watersheds in Oregon (Rogue River, Bear Creek, Ashland Creek, Wagner Creek,
+  Applegate River, Illinois River, Little Butte Creek, Evans Creek). A dropped leaf follows the stream network to the
+  Pacific with travel times from USGS NHDPlus EROM speeds scaled by live USGS gauges; typical-month flows are re-based
+  on 1991-2020 USGS records, and small streams are corrected with USGS and Oregon Water Resources Department gauge
+  records. The pages add live conditions (gauges, NOAA flood forecasts, snowpack, reservoirs, radar rain), reference
+  layers, a spot report, modeled August stream temperature (USFS NorWeST), drinking-water intakes downstream, and a
+  reference page with EPA StreamCat figures and USGS gauge statistics. Model speeds were checked against 3,377 USGS
+  field measurements, and speeds above normal flow are calibrated to 350 storm peaks between gauges.
+  The code is under the MIT license; page text and processed data are under CC BY 4.0 (see LICENSE-DATA.md).
+keywords:
+  - hydrology
+  - watershed
+  - Rogue River
+  - travel time
+  - NHDPlus
+  - stream temperature
+  - Oregon
+  - three.js
+references:
+  - type: data
+    title: "NHDPlus Version 2"
+    authors:
+      - name: "U.S. Geological Survey and U.S. Environmental Protection Agency"
+    notes: "McKay et al., 2012, NHDPlus Version 2 User Guide"
+  - type: data
+    title: "Near Real Time Hydrographics Data (daily mean flow)"
+    authors:
+      - name: "Oregon Water Resources Department"
+    notes: "Daily mean flow, water years 1991-2025, pulled 2026-11-30"
+  - type: data
+    title: "NorWeST stream temperature regional database and model"
+    authors:
+      - name: "USDA Forest Service, Rocky Mountain Research Station"
+    doi: "10.2737/RDS-2016-0033"
+    notes: "Modeled August mean stream temperature, pulled 2026-11-30"
+  - type: data
+    title: "StreamCat Dataset"
+    authors:
+      - name: "U.S. Environmental Protection Agency"
+    notes: "Watershed metrics for NHDPlus V2 catchments, pulled 2026-11-30"
+  - type: article
+    title: "The Stream-Catchment (StreamCat) Dataset: A Database of Watershed Metrics for the Conterminous United States"
+    authors:
+      - family-names: "Hill"
+        given-names: "Ryan A."
+      - name: "and others"
+    journal: "JAWRA Journal of the American Water Resources Association"
+    volume: 52
+    start: 120
+    end: 128
+    year: 2016
+    doi: "10.1111/1752-1688.12372"
+  - type: article
+    title: "Macrostrat: A Platform for Geological Data Integration and Deep-Time Earth Crust Research"
+    authors:
+      - family-names: "Peters"
+        given-names: "Shanan E."
+      - name: "and others"
+    journal: "Geochemistry, Geophysics, Geosystems"
+    volume: 19
+    start: 1393
+    end: 1409
+    year: 2018
+    doi: "10.1029/2018GC007467"
+    notes: "Live geology layer and spot report; Macrostrat data are CC BY 4.0"
+  - type: data
+    title: "PRISM Climate Data, 1991-2020 normals"
+    authors:
+      - name: "PRISM Group, Oregon State University"
+    url: "https://prism.oregonstate.edu"
+    notes: "Climate normals per basin and at a spot; accessed 2026-11-30"

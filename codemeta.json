@@ -1,0 +1,83 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Rogue Valley watershed leaf simulator",
+  "description": "Interactive 3D pages for eight Rogue basin watersheds in Oregon. A dropped leaf follows the stream network to the Pacific with travel times from USGS NHDPlus EROM speeds scaled by live USGS gauges, re-based on 1991-2020 USGS records and corrected on small streams with USGS and Oregon Water Resources Department gauge records. Adds live conditions, flood forecasts, reference layers, a spot report, modeled August stream temperature (USFS NorWeST), drinking-water intakes downstream and a basin reference page. Model speeds checked against 3,377 USGS field measurements and calibrated to 350 storm peaks between gauges.",
+  "version": "2.6",
+  "softwareVersion": "2.6",
+  "dateCreated": "2026-11-29",
+  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-03",
+  "license": [
+    "https://spdx.org/licenses/MIT",
+    "https://spdx.org/licenses/CC-BY-4.0"
+  ],
+  "author": [
+    {
+      "@type": "Organization",
+      "name": "Ben The Builder Inc",
+      "url": "https://benthebuilderinc.com",
+      "email": "office@benthebuilderinc.com",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Ashland",
+        "addressRegion": "OR",
+        "addressCountry": "US"
+      }
+    }
+  ],
+  "copyrightHolder": {
+    "@type": "Organization",
+    "name": "Ben The Builder, Incorporated"
+  },
+  "copyrightYear": 2026,
+  "maintainer": {
+    "@type": "Organization",
+    "name": "Ben The Builder Inc",
+    "email": "office@benthebuilderinc.com"
+  },
+  "codeRepository": "https://github.com/BenTheBuilderInc/rogue-valley-watershed",
+  "issueTracker": "https://github.com/BenTheBuilderInc/rogue-valley-watershed/issues",
+  "readme": "https://github.com/BenTheBuilderInc/rogue-valley-watershed/blob/main/README.md",
+  "releaseNotes": "https://github.com/BenTheBuilderInc/rogue-valley-watershed/blob/main/CHANGELOG.md",
+  "applicationCategory": "Hydrology; Earth sciences; Education",
+  "keywords": [
+    "hydrology",
+    "watershed",
+    "Rogue River",
+    "travel time",
+    "NHDPlus",
+    "stream temperature",
+    "Oregon",
+    "three.js"
+  ],
+  "programmingLanguage": [
+    "JavaScript",
+    "HTML",
+    "Python",
+    "PowerShell"
+  ],
+  "runtimePlatform": [
+    "Web browser (WebGL)",
+    "Python 3.11",
+    "Node.js (tests only)"
+  ],
+  "operatingSystem": [
+    "Any (pages)",
+    "Windows (rebuild script rebuild_all.ps1)"
+  ],
+  "softwareRequirements": [
+    "three.js r147 (embedded)",
+    "Python 3.11 with requests, shapely, numpy, scipy, Pillow, contourpy (rebuild only)",
+    "hypothesis (Python tests)",
+    "fast-check (JavaScript tests)"
+  ],
+  "developmentStatus": "active",
+  "isAccessibleForFree": true,
+  "spatialCoverage": "Rogue River basin, Oregon, USA (HUC 171003)",
+  "citation": [
+    "https://doi.org/10.2737/RDS-2016-0033",
+    "https://doi.org/10.1111/1752-1688.12372",
+    "https://doi.org/10.1029/2018GC007467"
+  ]
+}

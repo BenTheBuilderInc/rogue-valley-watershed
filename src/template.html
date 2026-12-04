@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="text-scale" content="scale">
+<title>{{NAME}} watershed: drop a leaf | Ben The Builder Inc</title>
+<meta name="description" content="Drop a leaf anywhere in the {{NAME}} watershed and watch the water find its way downstream, with live USGS flows.">
+<style>
+  :root { color-scheme: dark; --bg: #0b0f14; --panel: rgba(14,20,27,.92); --line: #2a3742; --text: #e8eef3; --muted: #b3c2cf; --accent: #f4a51c; --focus: #ffd34d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; block-size: 100%; }
+  body { font-family: Aptos, Calibri, "Segoe UI", Arial, sans-serif; line-height: 1.4; background: var(--bg); color: var(--text); overflow: hidden; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .skip { position: absolute; inset-inline-start: -999rem; padding: .7rem 1rem; color: #fff; }
+  .skip:focus { position: fixed; inset: .5rem auto auto .5rem; z-index: 50; background: #000; padding: .5rem; }
+  #app { position: fixed; inset: 0; display: grid; grid-template-rows: 1fr auto; }
+  #stage { position: relative; min-block-size: 0; }
+  #map { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .lbl { position: absolute; inset: 0 auto auto 0; white-space: nowrap; font-size: .85rem; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; translate: -50% -50%; will-change: transform; }
+  .lbl.s { color: #bfe3ff; font-style: italic; }
+  .lbl.l { color: #9fd0ff; font-style: italic; }
+  .lbl.t { color: #fff; font-weight: 600; }
+  .lbl.t::before { content: ""; display: inline-block; inline-size: .45rem; block-size: .45rem; border-radius: 50%; background: #fff; margin-inline-end: .3rem; vertical-align: middle; }
+  .lbl.g { color: #ffd9a0; font-size: .75rem; }
+  .lbl.cr, .lbl.cs { font-size: .75rem; font-weight: 600; padding: 0 .3rem; border-radius: .25rem; text-shadow: none; box-shadow: 0 0 0 1px #000; }
+  .lbl.cr { background: #1f5f99; color: #fff; }
+  .lbl.cs { background: #eef6ff; color: #0b2a4a; }
+  #rainhere:empty, #spot:empty { display: none; }
+  #panel a, #card a, #source a { color: #bfe3ff; }
+  details summary { cursor: pointer; min-block-size: 2.75rem; display: flex; align-items: center; font-weight: 600; }
+  details.srcs { margin-block-start: .4rem; font-size: .85rem; color: #d4dee6; }
+  details.srcs p { margin: .3rem 0; }
+  button.mini { margin-block-start: .3rem; font-size: .85rem; }
+  canvas.hg { display: block; inline-size: 100%; margin-block-start: .3rem; background: #0e151c; border-radius: .3rem; }
+  #spotwrap { margin-block-start: .3rem; }
+  #spotmore { max-block-size: 45vh; overflow: auto; font-size: .9rem; }
+  .spotsec h3, h3.sub { font-size: .95rem; margin: .6rem 0 .15rem; }
+  .spotsec p { margin: .15rem 0; }
+  dl.facts { margin: 0; display: grid; gap: .2rem; } dl.facts div { display: flex; justify-content: space-between; gap: .8rem; } dl.facts dt { color: #d4dee6; } dl.facts dd { margin: 0; text-align: end; font-weight: 600; }
+  #alertbar { margin: .4rem 0 0; padding: .4rem .5rem; background: #7a1f12; border-radius: .4rem; font-size: .9rem; }
+  #alertbar a, #spotmore a, #alerts a, #forecasts a { color: #ffe0b0; }
+  #printout { display: none; }
+  dialog { inline-size: min(40rem, calc(100% - 1.2rem)); max-block-size: 85vh; overflow: auto; background: #0f161d; color: var(--text); border: 1px solid var(--line); border-radius: .6rem; padding: .8rem; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog a { color: #ffe0b0; }
+  .dlghead { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 600; font-size: 1.05rem; }
+  dialog textarea { inline-size: 100%; font: inherit; color: var(--text); background: #1b2731; border: 1px solid #3c4c59; border-radius: .4rem; padding: .4rem; margin-block: .2rem .6rem; }
+  dialog label { display: block; font-weight: 600; margin-block-start: .4rem; }
+  #textout ol { padding-inline-start: 1.3rem; } #textout li { margin-block: .25rem; }
+  @media print {
+    #app, .skip { display: none !important; }
+    #printout { display: block; color: #000; background: #fff; font: 12pt Aptos, Calibri, Arial, sans-serif; }
+    #printout img { inline-size: 100%; max-block-size: 11cm; object-fit: contain; }
+    #printout h1 { font-size: 16pt; } #printout h2 { font-size: 13pt; } #printout h3 { font-size: 12pt; margin: .4rem 0 .1rem; }
+    #printout a { color: #000; } #printout .small, #printout .note { font-size: 10pt; color: #333; }
+    #printout dl div { display: flex; justify-content: space-between; } #printout button, #printout input, #printout label { display: none; }
+    body { background: #fff; }
+  }
+  ul.stations { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .9rem; }
+  #spot { user-select: all; }
+  .lbl.k { color: #dcc4ff; font-style: italic; font-size: .75rem; }
+  button:disabled { opacity: .55; cursor: default; }
+  #rainlegend { display: flex; flex-wrap: wrap; gap: .2rem .5rem; margin-block-start: .4rem; font-size: .8rem; color: var(--muted); }
+  #rainlegend i { display: inline-block; inline-size: .8rem; block-size: .8rem; margin-inline-end: .2rem; vertical-align: -.1rem; border: 1px solid #000; }
+  #condlist h3 { font-size: .95rem; margin: .7rem 0 .2rem; }
+  #condlist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .9rem; }
+  .lbl.r { color: #111; background: #f2c14e; font-weight: 700; font-size: .75rem; padding: 0 .3rem; border-radius: .25rem; text-shadow: none; box-shadow: 0 0 0 1px #000; }
+  /* v2.1 layout: one left column (title and watersheds, search, then the stream card with the spot report under it);
+     the settings panel on the right; on phones the card is a bottom sheet and settings a sheet over the map */
+  header.top { position: absolute; inset: .6rem auto .6rem .6rem; inline-size: min(26rem, calc(100% - 1.2rem)); display: flex; flex-direction: column; gap: .5rem; pointer-events: none; }
+  header.top > * { pointer-events: auto; flex: none; }
+  header.top > #cardwrap { flex: 0 1 auto; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+  #spotbox { margin-block-start: .6rem; padding-block-start: .5rem; border-block-start: 1px solid var(--line); }
+  #spotbox > :first-child { margin-block-start: 0; }
+  body:not(.hasleaf) #strip { display: none; }
+  .panelhead { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .panelhead h2 { margin: 0 !important; }
+  ::selection { background: #f4a51c; color: #111; }
+  #card dd, dl.facts dd, ul.stations, #condlist { font-variant-numeric: tabular-nums; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: .6rem; padding: .7rem .8rem; backdrop-filter: blur(6px); }
+  h1 { font-size: 1.25rem; margin: 0; letter-spacing: .02em; }
+  .meta { color: var(--muted); font-size: .9rem; margin: .2rem 0 0; }
+  nav { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-start: .5rem; }
+  nav a { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 2rem; padding: .3rem .7rem; font-size: .9rem; min-block-size: 2.75rem; display: inline-flex; align-items: center; justify-content: center; }
+  nav a:hover { border-color: #5a6b78; }
+  nav a[aria-current="page"] { background: #f4a51c; color: #111; border-color: #f4a51c; font-weight: 600; }
+  form { display: flex; gap: .4rem; margin: 0; }
+  label.vh, .vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  input[type="search"] { flex: 1; min-inline-size: 0; font: inherit; font-size: 1rem; color: var(--text); background: #0f161d; border: 1px solid #3c4c59; border-radius: .4rem; padding: .55rem .6rem; min-block-size: 2.75rem; }
+  button, select { font: inherit; font-size: .95rem; color: var(--text); background: #1b2731; border: 1px solid #3c4c59; border-radius: .4rem; padding: .45rem .7rem; min-block-size: 2.75rem; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  .row { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-block-start: .5rem; }
+  #results { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .25rem; }
+  #results button { inline-size: 100%; text-align: start; }
+  #searchmsg:empty { display: none; }
+  #searchmsg, #leafstatus, #leafclock { font-size: .9rem; color: var(--muted); margin: .4rem 0 0; }
+  .titlerow { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  #panel { position: absolute; inset: .6rem .6rem auto auto; inline-size: min(22rem, calc(100% - 1.2rem)); max-block-size: calc(100% - 1.2rem); overflow: auto; z-index: 4; }
+  #panel h2 { font-size: 1rem; margin: .8rem 0 .3rem; }
+  #panel h2:first-child { margin-block-start: 0; }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  legend { font-weight: 600; font-size: 1rem; padding: 0; margin-block: .8rem .3rem; }
+  .radios { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .radios label, .check { display: inline-flex; align-items: center; gap: .35rem; min-block-size: 2.75rem; padding-inline: .5rem; border: 1px solid var(--line); border-radius: .4rem; cursor: pointer; }
+  input[type="date"] { font: inherit; color: var(--text); background: #0f161d; border: 1px solid #3c4c59; border-radius: .4rem; padding: .4rem .5rem; min-block-size: 2.75rem; color-scheme: dark; }
+  input[type="range"] { inline-size: 100%; accent-color: var(--accent); min-block-size: 2.75rem; }
+  #source, .small { font-size: .85rem; color: var(--muted); }
+  #cardwrap { position: relative; }
+  #card h2 { font-size: 1.1rem; margin: 0 2.8rem 0 0; }
+  #card .sub { margin: .1rem 0 .5rem; color: var(--muted); font-size: .9rem; }
+  #card dl { margin: 0; display: grid; gap: .45rem; }
+  #card dl div { display: flex; flex-direction: column; }
+  #card dt { color: #b9c7d2; font-size: .85rem; } #card dd { margin: 0; font-weight: 600; }
+  #card .note { font-size: .85rem; color: #ffd9a0; margin: .4rem 0 0; }
+  #cardclose { position: sticky; inset-block-start: 0; float: inline-end; margin: -.2rem -.2rem .2rem .4rem; min-inline-size: 2.75rem; z-index: 1; }
+  #strip { background: #0e151c; border-block-start: 1px solid var(--line); padding: .3rem .6rem .4rem; }
+  #strip .head { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
+  #profile { display: block; inline-size: 100%; block-size: 6.5rem; }
+  footer { font-size: .8rem; color: var(--muted); }
+  footer a { color: #bfe3ff; }
+  @media (max-width: 40em) {
+    header.top { inset: .4rem .4rem auto .4rem; }
+    .box { padding: .55rem .6rem; }
+    h1 { font-size: 1.1rem; }
+    #profile { block-size: 5rem; }
+    header.top { inset-block-end: auto; inline-size: auto; }
+    header.top > #cardwrap { position: fixed; inset: auto 0 0 0; max-block-size: 44vh; padding-block-start: 1rem; border-radius: .9rem .9rem 0 0; border-inline: 0; border-block-end: 0; z-index: 5; box-shadow: 0 -.4rem 1.2rem rgba(0,0,0,.45); }
+    #panel { position: fixed; inset: auto 0 0 0; inline-size: auto; max-block-size: 75vh; border-radius: .9rem .9rem 0 0; z-index: 6; box-shadow: 0 -.4rem 1.2rem rgba(0,0,0,.45); }
+    dl.facts div { flex-direction: column; gap: 0; } dl.facts dd { text-align: start; }
+    header.top > #cardwrap::before { content: ""; position: absolute; inset: .35rem auto auto 50%; translate: -50% 0; inline-size: 2.5rem; block-size: .3rem; border-radius: .2rem; background: #4a5967; }
+    .panelhead { position: sticky; inset-block-start: -.6rem; background: #0e141b; margin: -.55rem -.6rem .3rem; padding: .55rem .6rem; z-index: 1; }
+    nav { flex-wrap: nowrap; gap: .25rem; margin-block-start: .35rem; overflow-x: auto; scrollbar-width: thin; }
+    nav a { padding: .3rem .55rem; font-size: .9rem; flex: 0 0 auto; justify-content: center; white-space: nowrap; }
+    nav .long, #arealine, .hint { display: none; }
+    header.top { gap: .35rem; }
+    #strip .head span + span { display: none; }
+    .lbl { font-size: .75rem; }
+    #spotmore { max-block-size: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#q">Skip to address search</a>
+<div id="app">
+  <main id="stage">
+    <canvas id="map" role="img" aria-label="3D map of the {{NAME}} watershed. Tap or click a spot to drop a leaf; drag to turn the map, pinch or scroll to zoom. With a keyboard: arrow keys move the map, Enter drops a leaf at the center."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <header class="top">
+      <div class="box">
+        <div class="titlerow"><h1>{{NAME}} watershed</h1><button type="button" id="paneltoggle" aria-expanded="false" aria-controls="panel">Settings</button></div>
+        <p class="meta" id="arealine"></p>
+        <p id="alertbar" role="alert" hidden></p>
+        <nav id="nav" aria-label="Watersheds"></nav>
+      </div>
+      <div class="box">
+        <form id="searchform" role="search">
+          <label class="vh" for="q">Address, street, town or stream</label>
+          <input id="q" type="search" autocomplete="off" placeholder="Your address, e.g. 20 E Main St">
+          <button type="submit">Drop leaf</button>
+        </form>
+        <ul id="results" aria-label="Search results"></ul>
+        <p id="searchmsg" role="status"></p>
+        <div class="row"><button type="button" id="locate">Use my location</button><span class="small hint">or tap anywhere on the map</span></div>
+        <p id="leafstatus" role="status" aria-live="polite"></p>
+        <p id="leafclock"></p>
+      </div>
+      <section id="cardwrap" class="box" hidden aria-label="Stream details">
+        <button type="button" id="cardclose" aria-label="Close stream details">X</button>
+        <div id="card" aria-live="polite"></div>
+        <div id="spotbox" hidden>
+          <p id="spot" class="small"></p>
+          <p id="rainhere" class="small"></p>
+          <details id="spotwrap" hidden>
+            <summary>About this spot: flood zone, geology, soil, water</summary>
+            <div id="spotmore" aria-live="polite"></div>
+          </details>
+          <div class="row" id="sharerow" hidden>
+            <button type="button" id="copylink">Copy link to this spot</button>
+            <button type="button" id="printsum">Print summary</button>
+            <button type="button" id="textrep">Text-only report</button>
+          </div>
+          <p id="sharemsg" class="small" role="status"></p>
+        </div>
+      </section>
+    </header>
+    <aside id="panel" class="box" hidden aria-label="Map settings">
+      <div class="panelhead"><h2>River flow</h2><button type="button" id="panelclose" aria-label="Close settings">Close</button></div>
+      <label class="vh" for="flowmode">River flow</label>
+      <select id="flowmode"></select>
+      <div id="pastbox" hidden>
+        <label for="pastdate"><strong>Day to replay</strong></label>
+        <div class="row" style="margin-block-start:.2rem"><input type="date" id="pastdate" min="1900-01-01"><button type="button" id="pastgo">Show this day</button></div>
+        <div class="row" id="pastpresets">
+          <button type="button" data-day="1964-12-23">Dec 23, 1964 flood</button>
+          <button type="button" data-day="1997-01-01">Jan 1, 1997 flood</button>
+          <button type="button" data-day="lastyear">This day last year</button>
+        </div>
+        <p id="pastmsg" class="small" role="status"></p>
+      </div>
+      <p id="source"></p>
+      <label for="mult"><strong>Flow rate</strong> <output id="multout" for="mult">100%</output></label>
+      <input type="range" id="mult" min="-2" max="2" step="0.25" value="0">
+      <p class="small">Drag to see a dry summer (25%) or a big storm (400%). Speed changes with flow.</p>
+      <details class="list">
+        <summary>Stream gauges (<span id="gaugecount"></span>)</summary>
+        <ul id="gaugelist" class="stations"></ul>
+        <p class="small">USGS Water Data API, live, provisional. Normal is the USGS daily median for today's date. Streams between gauges add in the live flow at the gauges upstream and scale the inflow below them; streams with no gauge upstream are scaled from the nearest gauge downstream (see Methods).</p>
+      </details>
+      <h2>Time speed</h2>
+      <div class="row" id="speeds" role="group" aria-label="Time speed"></div>
+      <fieldset>
+        <legend>Color rivers by</legend>
+        <div class="radios">
+          <label><input type="radio" name="colorby" value="discharge" checked> Discharge</label>
+          <label><input type="radio" name="colorby" value="speed"> Speed</label>
+          <label><input type="radio" name="colorby" value="order"> Stream order</label>
+          <label><input type="radio" name="colorby" value="fish"> Salmon and steelhead</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Map layers</legend>
+        <div class="radios">
+          <label class="check"><input type="checkbox" id="showlabels" checked> Place names</label>
+          <label class="check"><input type="checkbox" id="showcontours" checked> Contours</label>
+          <label class="check"><input type="checkbox" id="showcities" checked> City limits</label>
+          <label class="check"><input type="checkbox" id="showroads" checked> Highways</label>
+          <label class="check"><input type="checkbox" id="showcanals" checked> Irrigation canals</label>
+          <label class="check"><input type="checkbox" id="showswarm" checked> Range of leaves (faint)</label>
+        </div>
+        <p class="small" id="contournote"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Reference layers</legend>
+        <div class="radios" id="overlays"></div>
+        <p class="small" id="ovnote"></p>
+        <p class="small" id="firenote"></p>
+        <p class="small" id="mknote"></p>
+      </fieldset>
+      <h2>Floods and forecasts</h2>
+      <div id="alerts"><p class="small">Checking National Weather Service alerts...</p></div>
+      <p class="small">River stage, flood stage and NOAA forecasts are listed with each gauge under "Stream gauges", with a 30-day graph.</p>
+      <h3 class="sub">Water supply forecasts (NRCS)</h3>
+      <div id="forecasts"><p class="small">Loading...</p></div>
+      <h2>Conditions now</h2>
+      <label for="rainmode"><strong>Radar rain</strong></label>
+      <select id="rainmode">
+        <option value="off">Off</option>
+        <option value="24">Last 24 hours</option>
+        <option value="72">Last 72 hours</option>
+      </select>
+      <div id="rainlegend" aria-label="Rain color key"></div>
+      <p class="small" id="rainnote"></p>
+      <div class="radios">
+        <label class="check"><input type="checkbox" id="showres" checked> Reservoirs</label>
+        <label class="check"><input type="checkbox" id="showsnow" checked> Snowpack</label>
+      </div>
+      <div id="condlist" aria-live="polite"><p class="small">Loading snow and reservoir readings...</p></div>
+      <p class="small" id="condsource"></p>
+      <p class="small" id="habnote">Before swimming or letting pets into a lake or reservoir, check the Oregon Health Authority's current cyanobacteria (toxic algae) advisories.</p>
+      <h2>Water rights in this watershed</h2>
+      <div id="rightsbox"><p class="small">No water-rights summary on this page.</p></div>
+      <h2>Climate and trends</h2>
+      <div id="climate"><p class="small">No climate data on this page.</p></div>
+      <h2>Units</h2>
+      <label class="vh" for="units">Units</label>
+      <select id="units">
+        <option value="us">US (ft, mi, cfs, in, acre-feet)</option>
+        <option value="metric">Metric (m, km, m³/s, mm, megalitres)</option>
+      </select>
+      <h2>Download data</h2>
+      <div class="row">
+        <button type="button" id="dlpath" disabled>Leaf path (CSV)</button>
+        <button type="button" id="dlgeo" disabled>Leaf path (GeoJSON)</button>
+        <button type="button" id="dlcond">Conditions now (CSV)</button>
+        <button type="button" id="dlshed">All streams (GeoJSON)</button>
+      </div>
+      <p class="small">Leaf path: points from your spot to the watershed edge, with coordinates, elevation, stream, flow, speed and time. Conditions: every gauge, reservoir and snow station on this page, with source, date and median. Drop a leaf first for the path.</p>
+      <footer>
+        <p><a href="{{METHODS}}">Methods, data dictionary, sources and how to cite</a>. <a id="reflink" href="{{REFERENCE}}">Reference tables</a> (stream temperature, land use, gauge statistics, drinking-water intakes, glossary). <a href="{{GUIDES}}">Plain-language guides</a> (<a href="{{GUIDES_ES}}" hreflang="es" lang="es">en español</a>). <span id="version"></span></p>
+        <div class="row"><button type="button" id="fixopen">Report a correction</button></div>
+        <p>Travel times are estimates, often within a factor of two. {{LIMITS}}</p>
+        <p>Data: USGS NHDPlus V2 flowlines and EROM flows, USGS 3DEP elevation, USGS Watershed Boundary Dataset, USGS Water Data API live gauges, US Census TIGER city limits and roads, Jackson County irrigation canals, USGS 3DEP point elevations, NRCS snow and reservoir data, Bureau of Reclamation RISE, Oregon Water Resources Department, NOAA MRMS radar rain, Oregon Address Points (Oregon 9-1-1 PSAPs, OEM, DAS; GEOHub). Built {{BUILT}}.</p>
+      </footer>
+    </aside>
+  </main>
+  <div id="strip">
+    <div class="head"><span>Leaf path, elevation by distance (USGS 3DEP map terrain)</span><span id="cursor"></span><span>Ben The Builder Inc, Ashland, Oregon</span></div>
+    <canvas id="profile" role="img" aria-label="Elevation profile of the leaf's path downstream"></canvas>
+  </div>
+</div>
+<div id="printout"></div>
+<dialog id="textdlg" aria-labelledby="textdlgtitle"><div class="dlghead"><span id="textdlgtitle">Text-only report</span><button type="button" id="textclose">Close</button></div><div id="textout"></div></dialog>
+<dialog id="fixdlg" aria-labelledby="fixtitle"><div class="dlghead"><span id="fixtitle">Report a correction</span><button type="button" id="fixclose">Close</button></div>
+  <p class="small">Seen a wrong stream, fish reach, canal, number or name? Tell us what and, if you can, your source. Your spot on the map is included; nothing else about you is.</p>
+  <label for="fixwhat">What is wrong</label><textarea id="fixwhat" rows="3"></textarea>
+  <label for="fixsrc">What it should be, and your source</label><textarea id="fixsrc" rows="3"></textarea>
+  <div class="row"><button type="button" id="fixsend">Prepare report</button></div><p id="fixmsg" class="small" role="status"></p></dialog>
+<script>{{THREE}}</script>
+<script>{{ORBIT}}</script>
+<script>window.SHEDS_NAV = {{NAV}}; window.SHED = {{DATA}};</script>
+<script>{{ENGINE}}</script>
+<script>{{EXTRAS}}</script>
+</body>
+</html>

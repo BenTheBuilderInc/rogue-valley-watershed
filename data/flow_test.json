@@ -1,0 +1,1894 @@
+{
+ "run": "2026-11-30",
+ "years": "water years 2011-2025",
+ "summary": {
+  "usgs": {
+   "all": {
+    "n": 21,
+    "A": {
+     "medErr": 0.348,
+     "within25": 0.489
+    },
+    "E": {
+     "medErr": 0.199,
+     "within25": 0.546
+    },
+    "F": {
+     "medErr": 0.199,
+     "within25": 0.547
+    },
+    "T0": 0.119,
+    "T1": 0.12,
+    "T2": 0.12
+   },
+   "between": {
+    "n": 9,
+    "A": {
+     "medErr": 0.179,
+     "within25": 0.595
+    },
+    "E": {
+     "medErr": 0.08,
+     "within25": 0.702
+    },
+    "F": {
+     "medErr": 0.08,
+     "within25": 0.702
+    },
+    "T0": 0.092,
+    "T1": 0.072,
+    "T2": 0.072
+   },
+   "noUp": {
+    "n": 12,
+    "A": {
+     "medErr": 0.501,
+     "within25": 0.41
+    },
+    "E": {
+     "medErr": 0.47,
+     "within25": 0.428
+    },
+    "F": {
+     "medErr": 0.47,
+     "within25": 0.43
+    },
+    "T0": 0.153,
+    "T1": 0.146,
+    "T2": 0.146
+   }
+  },
+  "all": {
+   "all": {
+    "n": 59,
+    "A": {
+     "medErr": 0.861,
+     "within25": 0.286
+    },
+    "E": {
+     "medErr": 0.84,
+     "within25": 0.317
+    },
+    "F": {
+     "medErr": 0.676,
+     "within25": 0.331
+    },
+    "T0": 0.627,
+    "T1": 0.618,
+    "T2": 0.585
+   },
+   "between": {
+    "n": 13,
+    "A": {
+     "medErr": 0.388,
+     "within25": 0.504
+    },
+    "E": {
+     "medErr": 0.184,
+     "within25": 0.627
+    },
+    "F": {
+     "medErr": 0.184,
+     "within25": 0.627
+    },
+    "T0": 0.132,
+    "T1": 0.161,
+    "T2": 0.161
+   },
+   "noUp": {
+    "n": 46,
+    "A": {
+     "medErr": 0.985,
+     "within25": 0.225
+    },
+    "E": {
+     "medErr": 0.985,
+     "within25": 0.23
+    },
+    "F": {
+     "medErr": 0.879,
+     "within25": 0.248
+    },
+    "T0": 0.824,
+    "T1": 0.893,
+    "T2": 0.748
+   }
+  }
+ },
+ "gauges": {
+  "14328000": {
+   "name": "ROGUE RIVER ABOVE PROSPECT, OR",
+   "src": "USGS",
+   "down": "14330000",
+   "cls": "noUp",
+   "A": {
+    "n": 3580,
+    "bias": 0.92,
+    "medErr": 0.12,
+    "p80Err": 0.217,
+    "within25": 0.885
+   },
+   "E": {
+    "n": 3580,
+    "bias": 0.92,
+    "medErr": 0.12,
+    "p80Err": 0.217,
+    "within25": 0.885
+   },
+   "F": {
+    "n": 3580,
+    "bias": 0.92,
+    "medErr": 0.12,
+    "p80Err": 0.217,
+    "within25": 0.885
+   },
+   "T0": 0.062,
+   "T1": 0.079,
+   "T2": 0.079
+  },
+  "14330000": {
+   "name": "ROGUE RIVER BELOW PROSPECT, OR",
+   "src": "USGS",
+   "down": "14335072",
+   "cls": "noUp",
+   "A": {
+    "n": 5478,
+    "bias": 0.98,
+    "medErr": 0.348,
+    "p80Err": 0.798,
+    "within25": 0.404
+   },
+   "E": {
+    "n": 5478,
+    "bias": 1.01,
+    "medErr": 0.192,
+    "p80Err": 0.427,
+    "within25": 0.628
+   },
+   "F": {
+    "n": 5478,
+    "bias": 1.01,
+    "medErr": 0.192,
+    "p80Err": 0.427,
+    "within25": 0.628
+   },
+   "T0": 0.115,
+   "T1": 0.089,
+   "T2": 0.089
+  },
+  "14332000": {
+   "name": "SOUTH FORK ROGUE RIVER NEAR PROSPECT, OR",
+   "src": "USGS",
+   "down": "14335072",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 0.76,
+    "medErr": 0.897,
+    "p80Err": 2.452,
+    "within25": 0.193
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.76,
+    "medErr": 0.897,
+    "p80Err": 2.452,
+    "within25": 0.193
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.76,
+    "medErr": 0.897,
+    "p80Err": 2.452,
+    "within25": 0.193
+   },
+   "T0": 0.126,
+   "T1": 0.37,
+   "T2": 0.37
+  },
+  "14335072": {
+   "name": "ROGUE R AT COLE M RIVERS F HATCHERY NR MCLEOD, OR",
+   "src": "USGS",
+   "down": "14337600",
+   "cls": "noUp",
+   "A": {
+    "n": 5038,
+    "bias": 1.15,
+    "medErr": 0.197,
+    "p80Err": 0.354,
+    "within25": 0.624
+   },
+   "E": {
+    "n": 5038,
+    "bias": 1.15,
+    "medErr": 0.197,
+    "p80Err": 0.354,
+    "within25": 0.624
+   },
+   "F": {
+    "n": 5038,
+    "bias": 1.15,
+    "medErr": 0.197,
+    "p80Err": 0.354,
+    "within25": 0.624
+   },
+   "T0": 0.362,
+   "T1": 0.259,
+   "T2": 0.259
+  },
+  "14337500": {
+   "name": "BIG BUTTE CREEK NEAR MCLEOD, OR",
+   "src": "USGS",
+   "down": "14337600",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.57,
+    "medErr": 0.654,
+    "p80Err": 1.259,
+    "within25": 0.223
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.57,
+    "medErr": 0.654,
+    "p80Err": 1.259,
+    "within25": 0.223
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.57,
+    "medErr": 0.654,
+    "p80Err": 1.259,
+    "within25": 0.223
+   },
+   "T0": 0.181,
+   "T1": 0.082,
+   "T2": 0.082
+  },
+  "14337600": {
+   "name": "ROGUE RIVER NEAR MCLEOD, OR",
+   "src": "USGS",
+   "down": "14339000",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 0.99,
+    "medErr": 0.051,
+    "p80Err": 0.159,
+    "within25": 0.897
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.93,
+    "medErr": 0.08,
+    "p80Err": 0.199,
+    "within25": 0.89
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.93,
+    "medErr": 0.08,
+    "p80Err": 0.199,
+    "within25": 0.89
+   },
+   "T0": 0.104,
+   "T1": 0.095,
+   "T2": 0.095
+  },
+  "14338000": {
+   "name": "ELK CREEK NEAR TRAIL, OR",
+   "src": "USGS",
+   "down": "14339000",
+   "cls": "noUp",
+   "A": {
+    "n": 5475,
+    "bias": 1.65,
+    "medErr": 0.936,
+    "p80Err": 2.414,
+    "within25": 0.192
+   },
+   "E": {
+    "n": 5475,
+    "bias": 1.65,
+    "medErr": 0.936,
+    "p80Err": 2.414,
+    "within25": 0.192
+   },
+   "F": {
+    "n": 5475,
+    "bias": 1.65,
+    "medErr": 0.936,
+    "p80Err": 2.414,
+    "within25": 0.192
+   },
+   "T0": 0.077,
+   "T1": 0.106,
+   "T2": 0.106
+  },
+  "14339000": {
+   "name": "ROGUE RIVER AT DODGE BRIDGE, NEAR EAGLE POINT, OR",
+   "src": "USGS",
+   "down": "14359000",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 0.97,
+    "medErr": 0.054,
+    "p80Err": 0.111,
+    "within25": 0.988
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.0,
+    "medErr": 0.025,
+    "p80Err": 0.05,
+    "within25": 0.997
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.0,
+    "medErr": 0.025,
+    "p80Err": 0.05,
+    "within25": 0.997
+   },
+   "T0": 0.071,
+   "T1": 0.018,
+   "T2": 0.018
+  },
+  "14353000": {
+   "name": "WEST FORK ASHLAND CREEK NEAR ASHLAND, OR",
+   "src": "USGS",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.7,
+    "medErr": 0.958,
+    "p80Err": 2.865,
+    "within25": 0.185
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.7,
+    "medErr": 0.958,
+    "p80Err": 2.865,
+    "within25": 0.185
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.74,
+    "medErr": 0.826,
+    "p80Err": 1.801,
+    "within25": 0.175
+   },
+   "T0": 0.945,
+   "T1": 0.711,
+   "T2": 0.831
+  },
+  "14353500": {
+   "name": "EAST FORK ASHLAND CREEK NEAR ASHLAND, OR",
+   "src": "USGS",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 0.94,
+    "medErr": 1.111,
+    "p80Err": 2.821,
+    "within25": 0.161
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.94,
+    "medErr": 1.111,
+    "p80Err": 2.821,
+    "within25": 0.161
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.75,
+    "medErr": 0.718,
+    "p80Err": 1.684,
+    "within25": 0.207
+   },
+   "T0": 0.989,
+   "T1": 1.296,
+   "T2": 0.669
+  },
+  "14354200": {
+   "name": "BEAR CREEK BELOW ASHLAND CREEK AT ASHLAND, OR",
+   "src": "USGS",
+   "down": "14357500",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.03,
+    "medErr": 0.242,
+    "p80Err": 0.538,
+    "within25": 0.509
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.03,
+    "medErr": 0.242,
+    "p80Err": 0.538,
+    "within25": 0.509
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.03,
+    "medErr": 0.242,
+    "p80Err": 0.538,
+    "within25": 0.509
+   },
+   "T0": 0.12,
+   "T1": 0.157,
+   "T2": 0.157
+  },
+  "14357500": {
+   "name": "BEAR CREEK AT MEDFORD, OR",
+   "src": "USGS",
+   "down": "14359000",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.52,
+    "medErr": 0.593,
+    "p80Err": 1.238,
+    "within25": 0.256
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.06,
+    "medErr": 0.199,
+    "p80Err": 0.48,
+    "within25": 0.57
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.06,
+    "medErr": 0.199,
+    "p80Err": 0.48,
+    "within25": 0.57
+   },
+   "T0": 0.146,
+   "T1": 0.164,
+   "T2": 0.164
+  },
+  "14359000": {
+   "name": "ROGUE RIVER AT RAYGOLD NEAR CENTRAL POINT, OR",
+   "src": "USGS",
+   "down": "14361500",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 0.96,
+    "medErr": 0.063,
+    "p80Err": 0.14,
+    "within25": 0.973
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.99,
+    "medErr": 0.037,
+    "p80Err": 0.076,
+    "within25": 0.999
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.99,
+    "medErr": 0.037,
+    "p80Err": 0.076,
+    "within25": 0.999
+   },
+   "T0": 0.075,
+   "T1": 0.011,
+   "T2": 0.011
+  },
+  "14361500": {
+   "name": "ROGUE RIVER AT GRANTS PASS, OR",
+   "src": "USGS",
+   "down": "14372300",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.03,
+    "medErr": 0.179,
+    "p80Err": 0.402,
+    "within25": 0.612
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.07,
+    "medErr": 0.076,
+    "p80Err": 0.22,
+    "within25": 0.826
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.07,
+    "medErr": 0.076,
+    "p80Err": 0.22,
+    "within25": 0.826
+   },
+   "T0": 0.081,
+   "T1": 0.049,
+   "T2": 0.049
+  },
+  "14362000": {
+   "name": "APPLEGATE RIVER NEAR COPPER, OR",
+   "src": "USGS",
+   "down": "14366000",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 0.97,
+    "medErr": 0.082,
+    "p80Err": 0.169,
+    "within25": 0.899
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.97,
+    "medErr": 0.082,
+    "p80Err": 0.169,
+    "within25": 0.899
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.97,
+    "medErr": 0.082,
+    "p80Err": 0.169,
+    "within25": 0.899
+   },
+   "T0": 0.225,
+   "T1": 0.012,
+   "T2": 0.012
+  },
+  "14362250": {
+   "name": "STAR GULCH NEAR RUCH, OR",
+   "src": "USGS",
+   "down": "14366000",
+   "cls": "noUp",
+   "A": {
+    "n": 4498,
+    "bias": 1.7,
+    "medErr": 0.962,
+    "p80Err": 2.939,
+    "within25": 0.193
+   },
+   "E": {
+    "n": 4498,
+    "bias": 1.7,
+    "medErr": 0.962,
+    "p80Err": 2.939,
+    "within25": 0.193
+   },
+   "F": {
+    "n": 4498,
+    "bias": 0.69,
+    "medErr": 0.923,
+    "p80Err": 2.337,
+    "within25": 0.179
+   },
+   "T0": 0.106,
+   "T1": 0.192,
+   "T2": 1.58
+  },
+  "14366000": {
+   "name": "APPLEGATE RIVER NEAR APPLEGATE, OR",
+   "src": "USGS",
+   "down": "14369500",
+   "cls": "between",
+   "A": {
+    "n": 5471,
+    "bias": 0.94,
+    "medErr": 0.171,
+    "p80Err": 0.353,
+    "within25": 0.658
+   },
+   "E": {
+    "n": 5471,
+    "bias": 1.06,
+    "medErr": 0.076,
+    "p80Err": 0.161,
+    "within25": 0.896
+   },
+   "F": {
+    "n": 5471,
+    "bias": 1.06,
+    "medErr": 0.076,
+    "p80Err": 0.161,
+    "within25": 0.896
+   },
+   "T0": 0.203,
+   "T1": 0.025,
+   "T2": 0.025
+  },
+  "14369500": {
+   "name": "APPLEGATE RIVER NEAR WILDERVILLE, OR",
+   "src": "USGS",
+   "down": "14372300",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.21,
+    "medErr": 0.424,
+    "p80Err": 0.823,
+    "within25": 0.317
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.17,
+    "medErr": 0.184,
+    "p80Err": 0.516,
+    "within25": 0.602
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.17,
+    "medErr": 0.184,
+    "p80Err": 0.516,
+    "within25": 0.602
+   },
+   "T0": 0.118,
+   "T1": 0.183,
+   "T2": 0.183
+  },
+  "14372300": {
+   "name": "ROGUE RIVER NEAR AGNESS, OR",
+   "src": "USGS",
+   "down": null,
+   "cls": "between",
+   "T0": 0.113
+  },
+  "14375100": {
+   "name": "SUCKER CREEK BLW LITTLE GRAYBACK CK, NR HOLLAND,OR",
+   "src": "USGS",
+   "down": "14377100",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 0.92,
+    "medErr": 0.286,
+    "p80Err": 0.707,
+    "within25": 0.45
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.92,
+    "medErr": 0.286,
+    "p80Err": 0.707,
+    "within25": 0.45
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.92,
+    "medErr": 0.286,
+    "p80Err": 0.707,
+    "within25": 0.45
+   },
+   "T0": 0.216,
+   "T1": 0.134,
+   "T2": 0.134
+  },
+  "14377100": {
+   "name": "ILLINOIS RIVER NEAR KERBY, OR",
+   "src": "USGS",
+   "down": "14378200",
+   "cls": "between",
+   "A": {
+    "n": 5476,
+    "bias": 1.27,
+    "medErr": 0.448,
+    "p80Err": 1.15,
+    "within25": 0.331
+   },
+   "E": {
+    "n": 5476,
+    "bias": 1.18,
+    "medErr": 0.521,
+    "p80Err": 1.876,
+    "within25": 0.313
+   },
+   "F": {
+    "n": 5476,
+    "bias": 1.18,
+    "medErr": 0.521,
+    "p80Err": 1.876,
+    "within25": 0.313
+   },
+   "T0": 0.059,
+   "T1": 0.625,
+   "T2": 0.625
+  },
+  "14378200": {
+   "name": "ILLINOIS RIVER NEAR AGNESS, OR",
+   "src": "USGS",
+   "down": null,
+   "cls": "between",
+   "A": {
+    "n": 369,
+    "bias": 1.36,
+    "medErr": 0.435,
+    "p80Err": 1.269,
+    "within25": 0.32
+   },
+   "E": {
+    "n": 369,
+    "bias": 1.43,
+    "medErr": 0.522,
+    "p80Err": 2.022,
+    "within25": 0.228
+   },
+   "F": {
+    "n": 369,
+    "bias": 1.43,
+    "medErr": 0.522,
+    "p80Err": 2.022,
+    "within25": 0.228
+   }
+  },
+  "14335200": {
+   "name": "S FK BIG BUTTE CR AB WILLOW CR NR BUTTE FALLS, OR",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.09,
+    "medErr": 0.491,
+    "p80Err": 1.241,
+    "within25": 0.302
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.09,
+    "medErr": 0.491,
+    "p80Err": 1.241,
+    "within25": 0.302
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.09,
+    "medErr": 0.491,
+    "p80Err": 1.241,
+    "within25": 0.302
+   },
+   "T0": 0.597,
+   "T1": 0.41,
+   "T2": 0.41
+  },
+  "14335230": {
+   "name": "WILLOW CR AB WILLOW LK NR BUTTE FALLS",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 4677,
+    "bias": 4.29,
+    "medErr": 3.285,
+    "p80Err": 6.577,
+    "within25": 0.01
+   },
+   "E": {
+    "n": 4677,
+    "bias": 4.29,
+    "medErr": 3.285,
+    "p80Err": 6.577,
+    "within25": 0.01
+   },
+   "F": {
+    "n": 4677,
+    "bias": 1.93,
+    "medErr": 0.934,
+    "p80Err": 2.217,
+    "within25": 0.142
+   },
+   "T0": 5.726,
+   "T1": 4.971,
+   "T2": 1.42
+  },
+  "14335235": {
+   "name": "BIEBERSTEDT CR AB WILLOW LK NR BUTTE FALLS",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 4620,
+    "bias": 2.72,
+    "medErr": 1.729,
+    "p80Err": 4.76,
+    "within25": 0.103
+   },
+   "E": {
+    "n": 4620,
+    "bias": 2.72,
+    "medErr": 1.729,
+    "p80Err": 4.76,
+    "within25": 0.103
+   },
+   "F": {
+    "n": 4620,
+    "bias": 1.13,
+    "medErr": 0.84,
+    "p80Err": 1.988,
+    "within25": 0.189
+   },
+   "T0": 2.721,
+   "T1": 2.093,
+   "T2": 0.521
+  },
+  "14335300": {
+   "name": "WILLOW CR NR BUTTE FALLS, OR",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 4508,
+    "bias": 4.47,
+    "medErr": 3.692,
+    "p80Err": 17.175,
+    "within25": 0.021
+   },
+   "E": {
+    "n": 4508,
+    "bias": 4.47,
+    "medErr": 3.692,
+    "p80Err": 17.175,
+    "within25": 0.021
+   },
+   "F": {
+    "n": 4508,
+    "bias": 4.47,
+    "medErr": 3.692,
+    "p80Err": 17.175,
+    "within25": 0.021
+   },
+   "T0": 5.515,
+   "T1": 4.286,
+   "T2": 4.286
+  },
+  "14335500": {
+   "name": "S FK BIG BUTTE CR NR BUTTE FALLS, OR",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 4366,
+    "bias": 0.99,
+    "medErr": 0.594,
+    "p80Err": 1.415,
+    "within25": 0.279
+   },
+   "E": {
+    "n": 4366,
+    "bias": 0.99,
+    "medErr": 0.594,
+    "p80Err": 1.415,
+    "within25": 0.279
+   },
+   "F": {
+    "n": 4366,
+    "bias": 0.99,
+    "medErr": 0.594,
+    "p80Err": 1.415,
+    "within25": 0.279
+   },
+   "T0": 0.807,
+   "T1": 0.759,
+   "T2": 0.759
+  },
+  "14336700": {
+   "name": "N FK BIG BUTTE CR NR BUTTE FALLS, OR",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 3942,
+    "bias": 1.84,
+    "medErr": 0.84,
+    "p80Err": 1.915,
+    "within25": 0.166
+   },
+   "E": {
+    "n": 3942,
+    "bias": 1.84,
+    "medErr": 0.84,
+    "p80Err": 1.915,
+    "within25": 0.166
+   },
+   "F": {
+    "n": 3942,
+    "bias": 0.82,
+    "medErr": 0.437,
+    "p80Err": 0.958,
+    "within25": 0.325
+   },
+   "T0": 1.71,
+   "T1": 1.069,
+   "T2": 0.215
+  },
+  "14337000": {
+   "name": "BIG BUTTE CR BL BUTTE FALLS, OR",
+   "src": "OWRD",
+   "down": "14337500",
+   "cls": "noUp",
+   "A": {
+    "n": 3926,
+    "bias": 0.95,
+    "medErr": 0.258,
+    "p80Err": 0.503,
+    "within25": 0.487
+   },
+   "E": {
+    "n": 3926,
+    "bias": 0.95,
+    "medErr": 0.258,
+    "p80Err": 0.503,
+    "within25": 0.487
+   },
+   "F": {
+    "n": 3926,
+    "bias": 0.95,
+    "medErr": 0.258,
+    "p80Err": 0.503,
+    "within25": 0.487
+   },
+   "T0": 0.455,
+   "T1": 0.205,
+   "T2": 0.205
+  },
+  "14340800": {
+   "name": "S FK LITTLE BUTTE CR AB SODA CR NR LAKECREEK, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 2.44,
+    "medErr": 1.442,
+    "p80Err": 3.479,
+    "within25": 0.231
+   },
+   "E": {
+    "n": 5479,
+    "bias": 2.44,
+    "medErr": 1.442,
+    "p80Err": 3.479,
+    "within25": 0.231
+   },
+   "F": {
+    "n": 5479,
+    "bias": 2.44,
+    "medErr": 1.442,
+    "p80Err": 3.479,
+    "within25": 0.231
+   },
+   "T0": 1.116,
+   "T1": 1.095,
+   "T2": 1.095
+  },
+  "14341610": {
+   "name": "S FK LITTLE BUTTE CR AT MOUTH NR LAKECREEK, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5419,
+    "bias": 0.76,
+    "medErr": 1.017,
+    "p80Err": 281.905,
+    "within25": 0.2
+   },
+   "E": {
+    "n": 5419,
+    "bias": 0.76,
+    "medErr": 1.017,
+    "p80Err": 281.905,
+    "within25": 0.2
+   },
+   "F": {
+    "n": 5419,
+    "bias": 0.76,
+    "medErr": 1.017,
+    "p80Err": 281.905,
+    "within25": 0.2
+   },
+   "T0": 0.418,
+   "T1": 0.611,
+   "T2": 0.611
+  },
+  "14342500": {
+   "name": "N FK LITTLE BUTTE CR AT FISH LAKE NR LAKECREEK, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5478,
+    "bias": 1.44,
+    "medErr": 0.506,
+    "p80Err": 1.556,
+    "within25": 0.317
+   },
+   "E": {
+    "n": 5478,
+    "bias": 1.44,
+    "medErr": 0.506,
+    "p80Err": 1.556,
+    "within25": 0.317
+   },
+   "F": {
+    "n": 5478,
+    "bias": 0.57,
+    "medErr": 0.942,
+    "p80Err": 1.852,
+    "within25": 0.175
+   },
+   "T0": 0.595,
+   "T1": 0.499,
+   "T2": 0.625
+  },
+  "14343000": {
+   "name": "N FK LITTLE BUTTE CR NR LAKECREEK, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5478,
+    "bias": 1.09,
+    "medErr": 0.259,
+    "p80Err": 0.543,
+    "within25": 0.483
+   },
+   "E": {
+    "n": 5478,
+    "bias": 1.09,
+    "medErr": 0.259,
+    "p80Err": 0.543,
+    "within25": 0.483
+   },
+   "F": {
+    "n": 5478,
+    "bias": 1.09,
+    "medErr": 0.259,
+    "p80Err": 0.543,
+    "within25": 0.483
+   },
+   "T0": 0.164,
+   "T1": 0.066,
+   "T2": 0.066
+  },
+  "14346700": {
+   "name": "LITTLE BUTTE CR AT LAKECREEK, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5475,
+    "bias": 1.01,
+    "medErr": 1.154,
+    "p80Err": 2.395,
+    "within25": 0.15
+   },
+   "E": {
+    "n": 5475,
+    "bias": 1.01,
+    "medErr": 1.154,
+    "p80Err": 2.395,
+    "within25": 0.15
+   },
+   "F": {
+    "n": 5475,
+    "bias": 1.01,
+    "medErr": 1.154,
+    "p80Err": 2.395,
+    "within25": 0.15
+   },
+   "T0": 0.776,
+   "T1": 0.894,
+   "T2": 0.894
+  },
+  "14346900": {
+   "name": "LITTLE BUTTE CR AT BROWNSBORO, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 2885,
+    "bias": 1.37,
+    "medErr": 0.741,
+    "p80Err": 1.823,
+    "within25": 0.186
+   },
+   "E": {
+    "n": 2885,
+    "bias": 1.37,
+    "medErr": 0.741,
+    "p80Err": 1.823,
+    "within25": 0.186
+   },
+   "F": {
+    "n": 2885,
+    "bias": 1.37,
+    "medErr": 0.741,
+    "p80Err": 1.823,
+    "within25": 0.186
+   },
+   "T0": 0.596,
+   "T1": 0.558,
+   "T2": 0.558
+  },
+  "14347800": {
+   "name": "LITTLE BUTTE CR AT EAGLE POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 4017,
+    "bias": 0.89,
+    "medErr": 0.947,
+    "p80Err": 2.125,
+    "within25": 0.136
+   },
+   "E": {
+    "n": 4017,
+    "bias": 0.89,
+    "medErr": 0.947,
+    "p80Err": 2.125,
+    "within25": 0.136
+   },
+   "F": {
+    "n": 4017,
+    "bias": 0.89,
+    "medErr": 0.947,
+    "p80Err": 2.125,
+    "within25": 0.136
+   },
+   "T0": 0.658,
+   "T1": 0.921,
+   "T2": 0.921
+  },
+  "14348000": {
+   "name": "LITTLE BUTTE CR BL EAGLE POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 4651,
+    "bias": 0.81,
+    "medErr": 0.861,
+    "p80Err": 1.714,
+    "within25": 0.147
+   },
+   "E": {
+    "n": 4651,
+    "bias": 0.81,
+    "medErr": 0.861,
+    "p80Err": 1.714,
+    "within25": 0.147
+   },
+   "F": {
+    "n": 4651,
+    "bias": 0.81,
+    "medErr": 0.861,
+    "p80Err": 1.714,
+    "within25": 0.147
+   },
+   "T0": 0.584,
+   "T1": 0.781,
+   "T2": 0.781
+  },
+  "14348080": {
+   "name": "ANTELOPE CR BL ROGUE RIVER VALLEY IRR DIST DIV NR WHITE CITY, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 4120,
+    "bias": 51.64,
+    "medErr": 50.642,
+    "p80Err": 508.604,
+    "within25": 0.009
+   },
+   "E": {
+    "n": 4120,
+    "bias": 51.64,
+    "medErr": 50.642,
+    "p80Err": 508.604,
+    "within25": 0.009
+   },
+   "F": {
+    "n": 4120,
+    "bias": 51.64,
+    "medErr": 50.642,
+    "p80Err": 508.604,
+    "within25": 0.009
+   },
+   "T0": 11.27,
+   "T1": 10.619,
+   "T2": 10.619
+  },
+  "14348150": {
+   "name": "ANTELOPE CR NR EAGLE POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5461,
+    "bias": 3.74,
+    "medErr": 2.744,
+    "p80Err": 10.522,
+    "within25": 0.103
+   },
+   "E": {
+    "n": 5461,
+    "bias": 3.74,
+    "medErr": 2.744,
+    "p80Err": 10.522,
+    "within25": 0.103
+   },
+   "F": {
+    "n": 5461,
+    "bias": 3.74,
+    "medErr": 2.744,
+    "p80Err": 10.522,
+    "within25": 0.103
+   },
+   "T0": 1.335,
+   "T1": 1.0,
+   "T2": 1.0
+  },
+  "14348400": {
+   "name": "EMIGRANT CR AB GREEN SPRINGS POWERPLANT NR ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 4679,
+    "bias": 4.6,
+    "medErr": 3.597,
+    "p80Err": 25.958,
+    "within25": 0.057
+   },
+   "E": {
+    "n": 4679,
+    "bias": 4.6,
+    "medErr": 3.597,
+    "p80Err": 25.958,
+    "within25": 0.057
+   },
+   "F": {
+    "n": 4679,
+    "bias": 4.28,
+    "medErr": 3.289,
+    "p80Err": 47.844,
+    "within25": 0.13
+   },
+   "T0": 3.807,
+   "T1": 2.865,
+   "T2": 5.141
+  },
+  "14350000": {
+   "name": "EMIGRANT CR NR ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 1279,
+    "bias": 1.25,
+    "medErr": 1.009,
+    "p80Err": 4.807,
+    "within25": 0.234
+   },
+   "E": {
+    "n": 1279,
+    "bias": 1.25,
+    "medErr": 1.009,
+    "p80Err": 4.807,
+    "within25": 0.234
+   },
+   "F": {
+    "n": 1279,
+    "bias": 1.25,
+    "medErr": 1.009,
+    "p80Err": 4.807,
+    "within25": 0.234
+   },
+   "T0": 1.177,
+   "T1": 0.891,
+   "T2": 0.891
+  },
+  "14350900": {
+   "name": "NEIL CR AB DUNN D NR ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 0.77,
+    "medErr": 1.604,
+    "p80Err": 3.511,
+    "within25": 0.126
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.77,
+    "medErr": 1.604,
+    "p80Err": 3.511,
+    "within25": 0.126
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.49,
+    "medErr": 1.349,
+    "p80Err": 3.13,
+    "within25": 0.125
+   },
+   "T0": 1.702,
+   "T1": 2.119,
+   "T2": 1.839
+  },
+  "14352000": {
+   "name": "NEIL CR AT MOUTH NR ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5401,
+    "bias": 1.06,
+    "medErr": 1.219,
+    "p80Err": 2.816,
+    "within25": 0.149
+   },
+   "E": {
+    "n": 5401,
+    "bias": 1.06,
+    "medErr": 1.219,
+    "p80Err": 2.816,
+    "within25": 0.149
+   },
+   "F": {
+    "n": 5401,
+    "bias": 0.96,
+    "medErr": 0.569,
+    "p80Err": 1.261,
+    "within25": 0.244
+   },
+   "T0": 0.91,
+   "T1": 1.17,
+   "T2": 0.261
+  },
+  "14352001": {
+   "name": "BEAR CR BL NEIL CR NR ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.5,
+    "medErr": 0.621,
+    "p80Err": 1.16,
+    "within25": 0.271
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.5,
+    "medErr": 0.621,
+    "p80Err": 1.16,
+    "within25": 0.271
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.5,
+    "medErr": 0.621,
+    "p80Err": 1.16,
+    "within25": 0.271
+   },
+   "T0": 0.658,
+   "T1": 0.49,
+   "T2": 0.49
+  },
+  "14354100": {
+   "name": "ASHLAND CR BL TREATMENT PLANT AT ASHLAND, OR",
+   "src": "OWRD",
+   "down": "14354200",
+   "cls": "noUp",
+   "A": {
+    "n": 5478,
+    "bias": 1.46,
+    "medErr": 0.831,
+    "p80Err": 2.141,
+    "within25": 0.203
+   },
+   "E": {
+    "n": 5478,
+    "bias": 1.46,
+    "medErr": 0.831,
+    "p80Err": 2.141,
+    "within25": 0.203
+   },
+   "F": {
+    "n": 5478,
+    "bias": 1.16,
+    "medErr": 0.543,
+    "p80Err": 1.218,
+    "within25": 0.269
+   },
+   "T0": 0.45,
+   "T1": 0.209,
+   "T2": 0.346
+  },
+  "14354950": {
+   "name": "WAGNER CR BL GOOSE CR NR TALENT",
+   "src": "OWRD",
+   "down": "14357500",
+   "cls": "noUp",
+   "A": {
+    "n": 5429,
+    "bias": 4.19,
+    "medErr": 3.521,
+    "p80Err": 9.877,
+    "within25": 0.032
+   },
+   "E": {
+    "n": 5429,
+    "bias": 4.19,
+    "medErr": 3.521,
+    "p80Err": 9.877,
+    "within25": 0.032
+   },
+   "F": {
+    "n": 5429,
+    "bias": 3.0,
+    "medErr": 2.22,
+    "p80Err": 4.791,
+    "within25": 0.051
+   },
+   "T0": 2.696,
+   "T1": 2.211,
+   "T2": 1.565
+  },
+  "14355875": {
+   "name": "WAGNER CR AT TALENT, OR",
+   "src": "OWRD",
+   "down": "14357500",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 2.29,
+    "medErr": 1.293,
+    "p80Err": 5.039,
+    "within25": 0.173
+   },
+   "E": {
+    "n": 5479,
+    "bias": 2.29,
+    "medErr": 1.293,
+    "p80Err": 5.039,
+    "within25": 0.173
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.37,
+    "medErr": 0.8,
+    "p80Err": 1.767,
+    "within25": 0.218
+   },
+   "T0": 1.135,
+   "T1": 1.225,
+   "T2": 0.737
+  },
+  "14357000": {
+   "name": "BEAR CR BL PHOENIX CN NR TALENT, OR",
+   "src": "OWRD",
+   "down": "14357500",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.32,
+    "medErr": 0.388,
+    "p80Err": 0.869,
+    "within25": 0.332
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.36,
+    "medErr": 0.444,
+    "p80Err": 1.367,
+    "within25": 0.315
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.36,
+    "medErr": 0.444,
+    "p80Err": 1.367,
+    "within25": 0.315
+   },
+   "T0": 0.707,
+   "T1": 0.724,
+   "T2": 0.724
+  },
+  "14357503": {
+   "name": "BEAR CR AT JACKSON ST BRIDGE AT MEDFORD, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.96,
+    "medErr": 1.01,
+    "p80Err": 3.621,
+    "within25": 0.18
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.16,
+    "medErr": 0.333,
+    "p80Err": 2.534,
+    "within25": 0.423
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.16,
+    "medErr": 0.333,
+    "p80Err": 2.534,
+    "within25": 0.423
+   },
+   "T0": 0.507,
+   "T1": 0.241,
+   "T2": 0.241
+  },
+  "14358610": {
+   "name": "GRIFFIN CR BL MURPHY CR NR MEDFORD",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 2661,
+    "bias": 13.62,
+    "medErr": 12.621,
+    "p80Err": 53.905,
+    "within25": 0.017
+   },
+   "E": {
+    "n": 2661,
+    "bias": 13.62,
+    "medErr": 12.621,
+    "p80Err": 53.905,
+    "within25": 0.017
+   },
+   "F": {
+    "n": 2661,
+    "bias": 5.24,
+    "medErr": 4.299,
+    "p80Err": 19.94,
+    "within25": 0.07
+   },
+   "T0": 7.594,
+   "T1": 5.864,
+   "T2": 1.865
+  },
+  "14358680": {
+   "name": "GRIFFIN CR AT CENTRAL POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5478,
+    "bias": 0.93,
+    "medErr": 2.123,
+    "p80Err": 6.382,
+    "within25": 0.094
+   },
+   "E": {
+    "n": 5478,
+    "bias": 0.93,
+    "medErr": 2.123,
+    "p80Err": 6.382,
+    "within25": 0.094
+   },
+   "F": {
+    "n": 5478,
+    "bias": 1.29,
+    "medErr": 0.904,
+    "p80Err": 2.347,
+    "within25": 0.172
+   },
+   "T0": 3.009,
+   "T1": 2.782,
+   "T2": 0.839
+  },
+  "14358725": {
+   "name": "JACKSON CR AT JACKSONVILLE, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 2790,
+    "bias": 14.48,
+    "medErr": 13.482,
+    "p80Err": 41.226,
+    "within25": 0.004
+   },
+   "E": {
+    "n": 2790,
+    "bias": 14.48,
+    "medErr": 13.482,
+    "p80Err": 41.226,
+    "within25": 0.004
+   },
+   "F": {
+    "n": 2790,
+    "bias": 6.98,
+    "medErr": 5.981,
+    "p80Err": 19.801,
+    "within25": 0.034
+   },
+   "T0": 9.187,
+   "T1": 7.647,
+   "T2": 3.949
+  },
+  "14358750": {
+   "name": "JACKSON CR AT CENTRAL POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.14,
+    "medErr": 4.255,
+    "p80Err": 10.822,
+    "within25": 0.066
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.14,
+    "medErr": 4.255,
+    "p80Err": 10.822,
+    "within25": 0.066
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.9,
+    "medErr": 1.81,
+    "p80Err": 4.023,
+    "within25": 0.094
+   },
+   "T0": 3.685,
+   "T1": 3.462,
+   "T2": 0.961
+  },
+  "14358800": {
+   "name": "BEAR CR AB MOUTH NR CENTRAL POINT, OR",
+   "src": "OWRD",
+   "down": "14359000",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.25,
+    "medErr": 0.473,
+    "p80Err": 1.056,
+    "within25": 0.304
+   },
+   "E": {
+    "n": 5479,
+    "bias": 0.88,
+    "medErr": 0.25,
+    "p80Err": 0.564,
+    "within25": 0.5
+   },
+   "F": {
+    "n": 5479,
+    "bias": 0.88,
+    "medErr": 0.25,
+    "p80Err": 0.564,
+    "within25": 0.5
+   },
+   "T0": 0.239,
+   "T1": 0.213,
+   "T2": 0.213
+  },
+  "14360500": {
+   "name": "EVANS CR AT WIMER, OR",
+   "src": "OWRD",
+   "down": "14361500",
+   "cls": "noUp",
+   "A": {
+    "n": 5365,
+    "bias": 2.49,
+    "medErr": 1.503,
+    "p80Err": 3.815,
+    "within25": 0.077
+   },
+   "E": {
+    "n": 5365,
+    "bias": 2.49,
+    "medErr": 1.503,
+    "p80Err": 3.815,
+    "within25": 0.077
+   },
+   "F": {
+    "n": 5365,
+    "bias": 2.49,
+    "medErr": 1.503,
+    "p80Err": 3.815,
+    "within25": 0.077
+   },
+   "T0": 1.069,
+   "T1": 0.938,
+   "T2": 0.938
+  },
+  "14363450": {
+   "name": "MCDONALD CR NR TALENT, OR",
+   "src": "OWRD",
+   "down": "14366000",
+   "cls": "noUp",
+   "A": {
+    "n": 5157,
+    "bias": 2.23,
+    "medErr": 1.334,
+    "p80Err": 3.576,
+    "within25": 0.133
+   },
+   "E": {
+    "n": 5157,
+    "bias": 2.23,
+    "medErr": 1.334,
+    "p80Err": 3.576,
+    "within25": 0.133
+   },
+   "F": {
+    "n": 5157,
+    "bias": 1.4,
+    "medErr": 0.676,
+    "p80Err": 1.685,
+    "within25": 0.22
+   },
+   "T0": 0.841,
+   "T1": 1.438,
+   "T2": 0.901
+  },
+  "14365500": {
+   "name": "LITTLE APPLEGATE R NR RUCH, OR",
+   "src": "OWRD",
+   "down": "14366000",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 2.63,
+    "medErr": 1.63,
+    "p80Err": 3.522,
+    "within25": 0.124
+   },
+   "E": {
+    "n": 5479,
+    "bias": 2.63,
+    "medErr": 1.63,
+    "p80Err": 3.522,
+    "within25": 0.124
+   },
+   "F": {
+    "n": 5479,
+    "bias": 2.63,
+    "medErr": 1.63,
+    "p80Err": 3.522,
+    "within25": 0.124
+   },
+   "T0": 1.185,
+   "T1": 1.425,
+   "T2": 1.425
+  },
+  "14368300": {
+   "name": "WILLIAMS CR AT WILLIAMS, OR",
+   "src": "OWRD",
+   "down": "14369500",
+   "cls": "noUp",
+   "A": {
+    "n": 4018,
+    "bias": 2.1,
+    "medErr": 1.138,
+    "p80Err": 2.183,
+    "within25": 0.116
+   },
+   "E": {
+    "n": 4018,
+    "bias": 2.1,
+    "medErr": 1.138,
+    "p80Err": 2.183,
+    "within25": 0.116
+   },
+   "F": {
+    "n": 4018,
+    "bias": 2.1,
+    "medErr": 1.138,
+    "p80Err": 2.183,
+    "within25": 0.116
+   },
+   "T0": 1.108,
+   "T1": 1.141,
+   "T2": 1.141
+  },
+  "14372500": {
+   "name": "E FK ILLINOIS R NR TAKILMA, OR",
+   "src": "OWRD",
+   "down": "14377100",
+   "cls": "noUp",
+   "A": {
+    "n": 5479,
+    "bias": 1.49,
+    "medErr": 0.538,
+    "p80Err": 0.997,
+    "within25": 0.23
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.49,
+    "medErr": 0.538,
+    "p80Err": 0.997,
+    "within25": 0.23
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.49,
+    "medErr": 0.538,
+    "p80Err": 0.997,
+    "within25": 0.23
+   },
+   "T0": 0.744,
+   "T1": 0.555,
+   "T2": 0.555
+  },
+  "14375200": {
+   "name": "SUCKER CR AT BRIDGEVIEW, OR",
+   "src": "OWRD",
+   "down": "14377100",
+   "cls": "between",
+   "A": {
+    "n": 5479,
+    "bias": 1.17,
+    "medErr": 0.355,
+    "p80Err": 0.881,
+    "within25": 0.379
+   },
+   "E": {
+    "n": 5479,
+    "bias": 1.16,
+    "medErr": 0.173,
+    "p80Err": 0.7,
+    "within25": 0.586
+   },
+   "F": {
+    "n": 5479,
+    "bias": 1.16,
+    "medErr": 0.173,
+    "p80Err": 0.7,
+    "within25": 0.586
+   },
+   "T0": 0.191,
+   "T1": 0.158,
+   "T2": 0.158
+  }
+ }
+}

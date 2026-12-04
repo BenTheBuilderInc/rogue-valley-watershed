@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watershed simulator methods | Ben The Builder Inc</title>
+<meta name="description" content="Methods, data dictionary, sources, limits, version history and citation for the Rogue Valley watershed leaf simulator.">
+<style>
+  :root { --text: #1b2329; --muted: #4f5d68; --line: #d5dde3; --bg: #ffffff; --accent: #8a5a00; --code: #f3f5f7; }
+  @media (prefers-color-scheme: dark) { :root { --text: #e6edf2; --muted: #b3c0ca; --line: #34424d; --bg: #11181f; --accent: #f4b74a; --code: #1b2630; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 Aptos, Calibri, "Segoe UI", Arial, sans-serif; }
+  main { max-inline-size: 52rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: .5rem 0; }
+  h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; border-block-start: 1px solid var(--line); padding-block-start: 1rem; }
+  h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+  p, li { max-inline-size: 70ch; }
+  a { color: var(--accent); }
+  nav a { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: 0 .6rem; margin: 0 .3rem .3rem 0; border: 1px solid var(--line); border-radius: 2rem; text-decoration: none; }
+  .muted { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; inline-size: 100%; font-size: .95rem; }
+  th, td { border-block-end: 1px solid var(--line); padding: .4rem .5rem; text-align: start; vertical-align: top; }
+  th { font-weight: 600; }
+  code { background: var(--code); padding: 0 .25rem; border-radius: .2rem; font-size: .95em; }
+  .cite { background: var(--code); padding: .7rem .9rem; border-radius: .4rem; }
+  ul.refs { padding-inline-start: 1.2rem; } ul.refs li { margin-block: .45rem; text-indent: -1.2rem; padding-inline-start: 1.2rem; list-style: none; overflow-wrap: anywhere; }
+  @media print { nav { display: none; } body { font-size: 11pt; } }
+  summary { min-block-size: 2.75rem; display: flex; align-items: center; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<p class="muted">Ben The Builder Inc, Ashland, Oregon</p>
+<h1>Watershed leaf simulator: methods, data and citation</h1>
+<nav aria-label="Watershed pages"><a href="Watershed%20Ashland%20Creek%2011%2029%2026.html">Ashland Creek</a> <a href="Watershed%20Wagner%20Creek%2011%2029%2026.html">Wagner Creek</a> <a href="Watershed%20Bear%20Creek%2011%2029%2026.html">Bear Creek</a> <a href="Watershed%20Rogue%20River%2011%2029%2026.html">Rogue River</a> <a href="Watershed%20Applegate%20River%2011%2030%2026.html">Applegate River</a> <a href="Watershed%20Illinois%20River%2011%2030%2026.html">Illinois River</a> <a href="Watershed%20Little%20Butte%20Creek%2011%2030%2026.html">Little Butte Creek</a> <a href="Watershed%20Evans%20Creek%2011%2030%2026.html">Evans Creek</a> <a href="Watershed%20reference%2012%201%2026.html">Reference tables</a></nav>
+<p>Version 2.6, December 3, 2026. Eight pages, one shared engine: the Rogue River, Bear Creek, Ashland Creek, Wagner Creek, the Applegate River, the Illinois River, Little Butte Creek and Evans Creek. <a href="Watershed%20guides%2011%2030%2026.html">Plain-language guides</a> (<a href="Watershed%20guides%20Spanish%2011%2030%2026.html" lang="es">en español</a>). Drop a leaf anywhere inside a watershed, and the page shows where the water goes and how long it takes, together with live conditions and reference layers. Each number on the pages names its source and date.</p>
+<nav class="toc" aria-label="On this page"><a href="#how">How the leaf moves</a> <a href="#check">How well the model matches measurements</a> <a href="#layers">Layers and add-ons</a> <a href="#dictionary">Data dictionary</a> <a href="#limits">Known limits</a> <a href="#versions">Version history</a> <a href="#accuracy">Accuracy of each estimate</a> <a href="#datums">Coordinates, datums and units</a> <a href="#availability">Data availability and reproducibility</a> <a href="#references">References</a> <a href="#cite">How to cite</a> <a href="#access">Accessibility</a></nav>
+<p><strong>Everything here is an estimate built from public data.</strong> Travel times are often off by up to a factor of two. Use agency sources for decisions about safety, water rights or property. The official sources are linked next to every number.</p>
+
+<h2 id="how">How the leaf moves</h2>
+<h3>Stream network</h3>
+<p>USGS NHDPlus Version 2 (medium resolution) stream lines, from the USGS GeoServer. Inside the Ashland Creek and Wagner Creek watersheds, NHDPlus High Resolution lines are used instead, which have 594 and 1,505 segments. Canals and ditches are left out of the network, so the leaf never follows them.</p>
+<h3>Flow and speed</h3>
+<p>Each NHDPlus V2 segment carries the EROM model's mean flow and speed for each month (EROM is built on 1971-2000 flows). In live mode, flow on a segment depends on where the gauges are:</p>
+<ul>
+<li><strong>With gauges upstream</strong> (and no storage dam between them and the segment): <code>flow = live flow at those gauges + r × (EROM flow here − EROM flow at those gauges)</code>, where <code>r</code> is the local-inflow ratio at the next gauge downstream: (its reading − the readings at the gauges above it) ÷ (its EROM flow − theirs). Where that local inflow is negative or under 5% of the gauge's EROM flow (a diversion or a losing reach), <code>r</code> falls back to the gauge's own ratio.</li>
+<li><strong>With no gauge upstream</strong>: <code>flow = EROM flow here × (reading now ÷ EROM flow at the next gauge downstream)</code>.</li>
+<li><strong>With no gauge upstream, on a stream under 100 km²</strong> (version 2.0 on): <code>flow = EROM flow here × c × (reading now ÷ recent normal at the next gauge downstream)</code>. The correction <code>c</code> is the weighted mean of ln(recent normal ÷ EROM) at the 4 nearest gauges on streams under 100 km² (USGS and OWRD; weight 1 ÷ (distance in km² + 4)), turned back into a factor and held between ÷3 and ×3. It fixes EROM where small creeks run well above or below it, for example creeks dried by irrigation in summer.</li>
+</ul>
+<p><strong>Recent normals</strong> (version 2.0 on): a gauge's recent normal for a month is the mean of its monthly mean flows for water years 1991-2020, where it has at least 10 years of that month; shorter records use every year since 1991 (at least 4). A month counts when it has 25 days of data. USGS daily values; OWRD daily values for OWRD gauges (<code>normals.py</code>). OWRD gauges are not live, because OWRD's servers do not allow a web page to read them (checked Nov 30, 2026; the same holds for Reclamation's Hydromet copy of some of them).</p>
+<p><strong>Typical month</strong> (version 2.0 on): the same formulas, with each USGS gauge's recent normal in place of a live reading. At a gauge the typical flow is its recent normal; between gauges the inflow is scaled the same way as live flow; small streams with no gauge upstream use EROM × <code>c</code>. Before 2.0, typical months showed EROM alone.</p>
+<p>Storage dams (Lost Creek, Emigrant, Applegate, Reeder, Fish Lake, Willow Lake, Agate) stop the upstream sum, because what flows into a reservoir today is not what leaves it. Run-of-river pools do not. Ratios are held between 0.03 and 30. At a gauge, the result equals the gauge reading. The method is tested in <a href="#flowcheck">the flow check</a>. Versions before 1.9 used the second formula everywhere; 2.0 added the third.</p>
+<p> At and below normal flow (ratio up to 1), speed scales with flow to the 0.34 power (<code>v = v_EROM × ratio^0.34</code>), the mean at-a-station velocity exponent of hydraulic geometry (Leopold and Maddock, 1953). Above normal flow the exponent is 0.888, calibrated to storm timing (see <a href="#calib">Calibration</a>). A gauge reading older than 3 days is ignored, and that gauge falls back to typical flow. The flow slider multiplies every flow by 25% to 400%.</p>
+<p>NHDPlus HR gives only mean annual flow and speed. On HR segments, flow is scaled so the HR outlet matches V2's monthly flow at the same outlet. For Ashland Creek the HR outlet's mean flow is 26.2 cfs against V2's 31.5 cfs; for Wagner Creek it is 12.2 against 15.1. Each HR speed takes V2's monthly pattern at the outlet.</p>
+<h3>From your spot to the stream</h3>
+<p>The leaf follows steepest descent on the page's terrain grid until it is close to a mapped stream. That run stays inside the watershed line. It is timed at an assumed 0.5 ft/s, scaled with flow and held between 0.15 and 2 ft/s.</p>
+<h3>Travel time and its range</h3>
+<p>Travel time is the sum of segment length ÷ speed down the network. Time held in a reservoir is not counted, so the leaf waits a moment at the dam and then carries on.</p>
+<p>Each time comes with an 80% range. For every segment, the time is multiplied by the 10th and 90th percentiles of model ÷ measured speed at the USGS gauge that scales that segment, worked out from the field measurements in <a href="#check">the speed check</a>. Gauges with fewer than 30 measurements use all gauges pooled (0.60 to 2.6). The downhill run to the first stream keeps a half-to-double range. Ranges are tight where the model matches the gauge (for example Raygold, 0.85 to 1.25) and lopsided where it does not (just below Lost Creek Dam, 1.49 to 2.66, where the model runs fast).</p>
+<h3>Today vs. normal</h3>
+<p>The gauge reading now ÷ the USGS daily median discharge for today's calendar date at that gauge.</p>
+
+<h2 id="check">How well the model matches measurements</h2>
+<h3>Water speed at gauges</h3>
+<p>USGS crews measure discharge and mean channel speed at each gauge several times a year. We took every such measurement since 2000 at the 22 Rogue basin gauges on these pages: 3,377 measurements, from the USGS Water Data API's channel measurements. For each one, we worked out the page's speed for that gauge's stream segment at the measured flow and in the month of the measurement, using the same formula the pages use.</p>
+<div class="scroll"><table>
+<thead><tr><th>Measure</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Median of model speed ÷ measured speed</td><td>0.90 (the model reads slightly slow)</td></tr>
+<tr><td>Model within 1.5 times of measured</td><td>60% of measurements</td></tr>
+<tr><td>Model within 2 times of measured</td><td>79% of measurements</td></tr>
+<tr><td>10th to 90th percentile of the ratio</td><td>0.55 to 2.42</td></tr>
+</tbody></table></div>
+<p>A gauge is usually sited at a single, well-defined cross-section, often in a run or riffle. Speed averaged over a whole reach, pools included, is usually lower than at the gauge. So a model that matches gauge speeds may still run a little fast over a full reach. The half-to-double range shown with each travel time covers about 79% of the speed comparisons.</p>
+<h3>Travel time between gauges</h3>
+<p id="lagcheck">For five gauge pairs along Bear Creek and the Rogue, we found storm peaks at the upstream gauge in water years 2016 to 2025 (hourly means of USGS 15-minute data, peaks over 2.5 times the median flow, at least 3 days apart). For each, we found the highest flow at the downstream gauge in the next 96 hours and compared that lag with the page's travel time for the same reach at the downstream peak flow.</p>
+<div class="scroll"><table>
+<thead><tr><th>Reach</th><th>Storms</th><th>Median observed lag</th><th>Model time ÷ lag (median)</th></tr></thead>
+<tbody>
+<tr><td>Bear Creek, Ashland to Medford</td><td>144</td><td>5 h</td><td>1.77</td></tr>
+<tr><td>Rogue, McLeod to Dodge Bridge</td><td>28</td><td>3 h</td><td>2.33</td></tr>
+<tr><td>Rogue, Dodge Bridge to Raygold</td><td>54</td><td>3 h</td><td>2.52</td></tr>
+<tr><td>Rogue, Raygold to Grants Pass</td><td>74</td><td>3 h</td><td>3.44</td></tr>
+<tr><td>Rogue, Grants Pass to Agness</td><td>68</td><td>10 h</td><td>3.84</td></tr>
+<tr><td><strong>All</strong></td><td>368</td><td></td><td>2.53</td></tr>
+</tbody></table></div>
+<p>A flood wave travels faster than the water itself, typically 1.3 to 1.7 times the mean speed in natural channels. So even a perfect model of water travel would show a ratio above 1. The observed ratios of 1.8 to 3.8 suggest that, at storm flows, the page's travel times over whole reaches are too long: roughly 1.2 to 2.5 times after allowing for the wave, and most so on the lower Rogue.</p>
+<p>At the gauges themselves, the model's speeds at high flow are close to measured (median 0.83 of measured above three times the median flow). So the gap probably comes from the segments between gauges, where EROM speeds run low at high flow.</p>
+<p>This check is rough. Matching the biggest downstream flow can pick up a tributary's peak, and tributary inflow between gauges changes the timing. The figures above are for the uncalibrated model (version 1.6).</p>
+<h3 id="calib">Calibration (versions 1.7 and 1.8)</h3>
+<p><strong>Flat-slope fix (1.8).</strong> On the Rogue main stem below Lost Creek Dam, 80 NHDPlus V2 segments (about 58 km) have no drop in their smoothed elevations. The EROM model therefore gives them a near-floor speed of about 1.1 ft/s, about half that of the river on either side. They are:</p>
+<ul>
+<li>the old pools of Savage Rapids Dam (removed in 2009) and Gold Ray Dam (removed in 2010; both dates from Wikipedia's summaries, since the official pages could not be reached)</li>
+<li>long canyon runs below Grants Pass, where the smoothed terrain is flat</li>
+</ul>
+<p>Their monthly speeds are replaced with the mean of the nearest sloped main-stem segments upstream and downstream. The tidal estuary, west of 124.30° W, keeps its values. No other stream is changed.</p>
+<p><strong>Storm exponent.</strong> Speeds at and below normal flow keep the 0.34 exponent. Above normal flow, the exponent was fitted by bisection so that the median of model travel time ÷ observed peak lag is 1.5. That figure is the middle of the 1.3 to 1.7 range for how much faster a flood wave moves than the water. The fit used the 350 storms with a lag of at least 2 hours (<code>calibrate.py</code>, <code>data/calibration.json</code>).</p>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Exponent above normal flow</th><th>Storm time ÷ lag (all)</th><th>Speed check: median model ÷ measured</th><th>Within 2 times</th><th>Above 3× median flow</th></tr></thead>
+<tbody>
+<tr><td>1.6: 0.34 everywhere</td><td>0.34</td><td>2.45</td><td>0.90</td><td>79%</td><td>0.83</td></tr>
+<tr><td>1.7: storm exponent fitted</td><td>0.955</td><td>1.50</td><td>0.96</td><td>78%</td><td>1.14</td></tr>
+<tr><td><strong>1.8: flat-slope fix plus refit (used)</strong></td><td><strong>0.888</strong></td><td><strong>1.50</strong></td><td><strong>0.95</strong></td><td><strong>78%</strong></td><td><strong>1.10</strong></td></tr>
+</tbody></table></div>
+<p>The 3,377 speed measurements were not used in either fit, so they are an independent check.</p>
+<p><strong>By reach (1.8), model time ÷ peak lag:</strong></p>
+<div class="scroll"><table>
+<thead><tr><th>Reach</th><th>All storms</th><th>Main-stem storms</th></tr></thead>
+<tbody>
+<tr><td>Bear Creek, Ashland to Medford</td><td>1.24</td><td>1.39</td></tr>
+<tr><td>Rogue, McLeod to Dodge Bridge</td><td>1.40</td><td>0.98</td></tr>
+<tr><td>Rogue, Dodge Bridge to Raygold</td><td>1.13</td><td>1.49</td></tr>
+<tr><td>Rogue, Raygold to Grants Pass</td><td>1.85</td><td>1.89</td></tr>
+<tr><td>Rogue, Grants Pass to Agness</td><td>1.95</td><td>2.72 (only 6 storms)</td></tr>
+</tbody></table></div>
+<p>"Main-stem storms" (213) leave out those where the downstream peak was more than 1.5 times the upstream peak, which usually means tributary water drove it (<code>timing_detail.py</code>). The target is about 1.5. Every reach with enough storms falls between 1.2 and 1.9, so no reach-specific factor was added. Grants Pass to Agness has too few main-stem storms to judge, because the Applegate usually drives the peak there.</p>
+<p><strong>Summer low-flow check.</strong> Release changes at Lost Creek Dam in June to September travel downstream as small waves. We timed their half-step arrival from McLeod. Model time ÷ arrival was 1.21 at Dodge Bridge and 1.56 at Raygold (3 pulses each). That is consistent with the low-flow speeds, but the sample is small.</p>
+<p>Script: <code>validate_travel.py</code>. Results file: <code>data/validation.json</code>.</p>
+<h3 id="flowcheck">Flow check (version 2.0)</h3>
+<p>Each gauge was hidden in turn, and its daily mean flow for water years 2011-2025 was estimated from the USGS gauges, the only ones the page can read live. Version 2.0 adds 38 OWRD (Oregon Water Resources Department) gauges as test points, most of them on small creeks, to the 21 USGS gauges. Error is the median of |estimate ÷ measured − 1| over all days; the table gives the median across gauges. "Within 25%" is the mean share of days within 25%. Rogue River near Agness has no gauge below it, so it could not be tested.</p>
+<div class="scroll"><table>
+<thead><tr><th>Where</th><th>Gauges</th><th>Error, 1.8</th><th>Error, 1.9</th><th>Error, 2.0</th><th>Days within 25%, 1.9 to 2.0</th></tr></thead>
+<tbody>
+<tr><td>Between gauges, USGS</td><td>9</td><td>18%</td><td>8%</td><td>8%</td><td>70% to 70%</td></tr>
+<tr><td>No gauge upstream, USGS</td><td>12</td><td>50%</td><td>47%</td><td>47%</td><td>43% to 43%</td></tr>
+<tr><td>All USGS</td><td>21</td><td>35%</td><td>20%</td><td>20%</td><td>55% to 55%</td></tr>
+<tr><td>Between gauges, USGS and OWRD</td><td>13</td><td>39%</td><td>18%</td><td>18%</td><td>63% to 63%</td></tr>
+<tr><td>No gauge upstream, USGS and OWRD</td><td>46</td><td>99%</td><td>99%</td><td><strong>88%</strong></td><td>23% to 25%</td></tr>
+<tr><td><strong>All USGS and OWRD</strong></td><td>59</td><td>86%</td><td>84%</td><td><strong>68%</strong></td><td>32% to 33%</td></tr>
+</tbody></table></div>
+<p>The 2.0 change only touches streams under 100 km² with no gauge upstream. It changed 18 of the 59 gauges. None of the 12 USGS gauges with no gauge upstream got worse; 14 OWRD gauges, the two Ashland Creek forks and Star Gulch got better (Wagner Creek at Talent 129% to 80%, Griffin Creek at Central Point 212% to 90%, West Fork Ashland Creek 96% to 83%), and North Fork Little Butte Creek below Fish Lake dam got worse (51% to 94%). Small creeks stay rough: irrigation and dams change them day to day, and the page cannot see that. Without the ×3 limit the median dropped further (85%) but Star Gulch went from 96% to 262%, so the limit was kept. Also tried and not kept: correcting every stream, or only streams under 50, 75, 150 or 250 km²; weighting by drainage-area likeness; taking the day's ratio from the nearest small-stream USGS gauges instead of the gauge downstream (<code>python flow_test.py exp</code>).</p>
+<p><strong>Typical month.</strong> Each gauge was also hidden and its recent normal estimated, month by month. Median across gauges of the median monthly error:</p>
+<div class="scroll"><table>
+<thead><tr><th>Where</th><th>Gauges</th><th>EROM alone (before 2.0)</th><th>2.0</th></tr></thead>
+<tbody>
+<tr><td>Between gauges, USGS</td><td>9</td><td>9%</td><td>7%</td></tr>
+<tr><td>No gauge upstream, USGS</td><td>12</td><td>15%</td><td>15%</td></tr>
+<tr><td>All USGS and OWRD</td><td>59</td><td>63%</td><td>58.5%</td></tr>
+</tbody></table></div>
+<p>At the gauges themselves, typical flow is now the 1991-2020 mean. Against EROM''s 1971-2000 base, mean annual flow is 7% lower at Dodge Bridge, 9% at Raygold, 10% at Grants Pass, 11% at Bear Creek at Medford, 18% below Ashland Creek, 9% on the Applegate near Wilderville and 5% on the Illinois near Kerby; the Rogue near Agness is about the same. February is about 20% lower on the Rogue from McLeod to Grants Pass and on the Applegate. August is 37% to 66% higher on the Applegate, likely from summer releases out of Applegate Lake, and 21% lower on Bear Creek at Medford.</p>
+<details><summary>By gauge</summary><div class="scroll"><table>
+<thead><tr><th>Gauge</th><th>Type</th><th>Drainage area, km²</th><th>Error, 1.9</th><th>Error, 2.0</th><th>Days within 25%, 2.0</th></tr></thead>
+<tbody><tr><td>Rogue River Above Prospect (USGS 14328000)</td><td>no gauge upstream</td><td>810</td><td>12%</td><td>12%</td><td>88%</td></tr><tr><td>Rogue River Below Prospect (USGS 14330000)</td><td>no gauge upstream</td><td>996</td><td>19%</td><td>19%</td><td>63%</td></tr><tr><td>South Fork Rogue River near Prospect (USGS 14332000)</td><td>no gauge upstream</td><td>224</td><td>90%</td><td>90%</td><td>19%</td></tr><tr><td>Rogue River at Cole Middle Rivers F Hatchery near McLeod (USGS 14335072)</td><td>no gauge upstream</td><td>1,784</td><td>20%</td><td>20%</td><td>62%</td></tr><tr><td>Big Butte Creek near McLeod (USGS 14337500)</td><td>no gauge upstream</td><td>640</td><td>65%</td><td>65%</td><td>22%</td></tr><tr><td>Rogue River near McLeod (USGS 14337600)</td><td>between gauges</td><td>2,447</td><td>8%</td><td>8%</td><td>89%</td></tr><tr><td>Elk Creek near Trail (USGS 14338000)</td><td>no gauge upstream</td><td>337</td><td>94%</td><td>94%</td><td>19%</td></tr><tr><td>Rogue River at Dodge Bridge near Eagle Point (USGS 14339000)</td><td>between gauges</td><td>3,152</td><td>2%</td><td>2%</td><td>100%</td></tr><tr><td>West Fork Ashland Creek near Ashland (USGS 14353000)</td><td>no gauge upstream</td><td>28</td><td>96%</td><td>83%</td><td>18%</td></tr><tr><td>East Fork Ashland Creek near Ashland (USGS 14353500)</td><td>no gauge upstream</td><td>21</td><td>111%</td><td>72%</td><td>21%</td></tr><tr><td>Bear Creek Below Ashland Creek at Ashland (USGS 14354200)</td><td>no gauge upstream</td><td>465</td><td>24%</td><td>24%</td><td>51%</td></tr><tr><td>Bear Creek at Medford (USGS 14357500)</td><td>between gauges</td><td>748</td><td>20%</td><td>20%</td><td>57%</td></tr><tr><td>Rogue River at Raygold near Central Point (USGS 14359000)</td><td>between gauges</td><td>5,312</td><td>4%</td><td>4%</td><td>100%</td></tr><tr><td>Rogue River at Grants Pass (USGS 14361500)</td><td>between gauges</td><td>6,370</td><td>8%</td><td>8%</td><td>83%</td></tr><tr><td>Applegate River near Copper (USGS 14362000)</td><td>no gauge upstream</td><td>580</td><td>8%</td><td>8%</td><td>90%</td></tr><tr><td>Star Gulch near Ruch (USGS 14362250)</td><td>no gauge upstream</td><td>44</td><td>96%</td><td>92%</td><td>18%</td></tr><tr><td>Applegate River near Applegate (USGS 14366000)</td><td>between gauges</td><td>1,256</td><td>8%</td><td>8%</td><td>90%</td></tr><tr><td>Applegate River near Wilderville (USGS 14369500)</td><td>between gauges</td><td>1,813</td><td>18%</td><td>18%</td><td>60%</td></tr><tr><td>Sucker Creek below Little Grayback Ck near Holland (USGS 14375100)</td><td>no gauge upstream</td><td>222</td><td>29%</td><td>29%</td><td>45%</td></tr><tr><td>Illinois River near Kerby (USGS 14377100)</td><td>between gauges</td><td>991</td><td>52%</td><td>52%</td><td>31%</td></tr><tr><td>Illinois River near Agness (USGS 14378200)</td><td>between gauges</td><td>2,559</td><td>52%</td><td>52%</td><td>23%</td></tr><tr><td>South Fork Big Butte Creek above Willow Creek near Butte Falls (OWRD 14335200)</td><td>no gauge upstream</td><td>190</td><td>49%</td><td>49%</td><td>30%</td></tr><tr><td>Willow Creek above Willow Lake near Butte Falls (OWRD 14335230)</td><td>no gauge upstream</td><td>58</td><td>328%</td><td>93%</td><td>14%</td></tr><tr><td>Bieberstedt Creek above Willow Lake near Butte Falls (OWRD 14335235)</td><td>no gauge upstream</td><td>8</td><td>173%</td><td>84%</td><td>19%</td></tr><tr><td>Willow Creek near Butte Falls (OWRD 14335300)</td><td>no gauge upstream</td><td>103</td><td>369%</td><td>369%</td><td>2%</td></tr><tr><td>South Fork Big Butte Creek near Butte Falls (OWRD 14335500)</td><td>no gauge upstream</td><td>355</td><td>59%</td><td>59%</td><td>28%</td></tr><tr><td>North Fork Big Butte Creek near Butte Falls (OWRD 14336700)</td><td>no gauge upstream</td><td>90</td><td>84%</td><td>44%</td><td>32%</td></tr><tr><td>Big Butte Creek below Butte Falls (OWRD 14337000)</td><td>no gauge upstream</td><td>365</td><td>26%</td><td>26%</td><td>49%</td></tr><tr><td>South Fork Little Butte Creek above Soda Creek near Lakecreek (OWRD 14340800)</td><td>no gauge upstream</td><td>241</td><td>144%</td><td>144%</td><td>23%</td></tr><tr><td>South Fork Little Butte Creek at Mouth near Lakecreek (OWRD 14341610)</td><td>no gauge upstream</td><td>363</td><td>102%</td><td>102%</td><td>20%</td></tr><tr><td>North Fork Little Butte Creek at Fish Lake near Lakecreek (OWRD 14342500)</td><td>no gauge upstream</td><td>62</td><td>51%</td><td>94%</td><td>18%</td></tr><tr><td>North Fork Little Butte Creek near Lakecreek (OWRD 14343000)</td><td>no gauge upstream</td><td>103</td><td>26%</td><td>26%</td><td>48%</td></tr><tr><td>Little Butte Creek at Lakecreek (OWRD 14346700)</td><td>no gauge upstream</td><td>552</td><td>115%</td><td>115%</td><td>15%</td></tr><tr><td>Little Butte Creek at Brownsboro (OWRD 14346900)</td><td>no gauge upstream</td><td>702</td><td>74%</td><td>74%</td><td>19%</td></tr><tr><td>Little Butte Creek at Eagle Point (OWRD 14347800)</td><td>no gauge upstream</td><td>760</td><td>95%</td><td>95%</td><td>14%</td></tr><tr><td>Little Butte Creek below Eagle Point (OWRD 14348000)</td><td>no gauge upstream</td><td>760</td><td>86%</td><td>86%</td><td>15%</td></tr><tr><td>Antelope Creek below Rogue River Valley Irr Dist Div near White City (OWRD 14348080)</td><td>no gauge upstream</td><td>103</td><td>5064%</td><td>5064%</td><td>1%</td></tr><tr><td>Antelope Creek near Eagle Point (OWRD 14348150)</td><td>no gauge upstream</td><td>195</td><td>274%</td><td>274%</td><td>10%</td></tr><tr><td>Emigrant Creek above Green Springs Powerplant near Ashland (OWRD 14348400)</td><td>no gauge upstream</td><td>67</td><td>360%</td><td>329%</td><td>13%</td></tr><tr><td>Emigrant Creek near Ashland (OWRD 14350000)</td><td>no gauge upstream</td><td>181</td><td>101%</td><td>101%</td><td>23%</td></tr><tr><td>Neil Creek above Dunn Ditch near Ashland (OWRD 14350900)</td><td>no gauge upstream</td><td>28</td><td>160%</td><td>135%</td><td>12%</td></tr><tr><td>Neil Creek at Mouth near Ashland (OWRD 14352000)</td><td>no gauge upstream</td><td>55</td><td>122%</td><td>57%</td><td>24%</td></tr><tr><td>Bear Creek below Neil Creek near Ashland (OWRD 14352001)</td><td>no gauge upstream</td><td>355</td><td>62%</td><td>62%</td><td>27%</td></tr><tr><td>Ashland Creek below Treatment Plant at Ashland (OWRD 14354100)</td><td>no gauge upstream</td><td>65</td><td>83%</td><td>54%</td><td>27%</td></tr><tr><td>Wagner Creek below Goose Creek near Talent (OWRD 14354950)</td><td>no gauge upstream</td><td>13</td><td>352%</td><td>222%</td><td>5%</td></tr><tr><td>Wagner Creek at Talent (OWRD 14355875)</td><td>no gauge upstream</td><td>60</td><td>129%</td><td>80%</td><td>22%</td></tr><tr><td>Bear Creek below Phoenix Cn near Talent (OWRD 14357000)</td><td>between gauges</td><td>588</td><td>44%</td><td>44%</td><td>32%</td></tr><tr><td>Bear Creek at Jackson St Bridge at Medford (OWRD 14357503)</td><td>between gauges</td><td>748</td><td>33%</td><td>33%</td><td>42%</td></tr><tr><td>Griffin Creek below Murphy Creek near Medford (OWRD 14358610)</td><td>no gauge upstream</td><td>14</td><td>1262%</td><td>430%</td><td>7%</td></tr><tr><td>Griffin Creek at Central Point (OWRD 14358680)</td><td>no gauge upstream</td><td>57</td><td>212%</td><td>90%</td><td>17%</td></tr><tr><td>Jackson Creek at Jacksonville (OWRD 14358725)</td><td>no gauge upstream</td><td>26</td><td>1348%</td><td>598%</td><td>3%</td></tr><tr><td>Jackson Creek at Central Point (OWRD 14358750)</td><td>no gauge upstream</td><td>65</td><td>426%</td><td>181%</td><td>9%</td></tr><tr><td>Bear Creek above Mouth near Central Point (OWRD 14358800)</td><td>between gauges</td><td>936</td><td>25%</td><td>25%</td><td>50%</td></tr><tr><td>Evans Creek at Wimer (OWRD 14360500)</td><td>no gauge upstream</td><td>394</td><td>150%</td><td>150%</td><td>8%</td></tr><tr><td>McDonald Creek near Talent (OWRD 14363450)</td><td>no gauge upstream</td><td>15</td><td>133%</td><td>68%</td><td>22%</td></tr><tr><td>Little Applegate River near Ruch (OWRD 14365500)</td><td>no gauge upstream</td><td>292</td><td>163%</td><td>163%</td><td>12%</td></tr><tr><td>Williams Creek at Williams (OWRD 14368300)</td><td>no gauge upstream</td><td>145</td><td>114%</td><td>114%</td><td>12%</td></tr><tr><td>East Fork Illinois River near Takilma (OWRD 14372500)</td><td>no gauge upstream</td><td>112</td><td>54%</td><td>54%</td><td>23%</td></tr><tr><td>Sucker Creek at Bridgeview (OWRD 14375200)</td><td>between gauges</td><td>249</td><td>17%</td><td>17%</td><td>59%</td></tr></tbody></table></div></details>
+<p>Scripts: <code>fetch_daily.py</code>, <code>fetch_owrd.py</code>, <code>normals.py</code>, <code>flow_test.py</code>. Results files: <code>data/flow_test.json</code>, <code>data/normals.json</code>.</p>
+<h3 id="streamstats">StreamStats estimates checked at gauges (version 2.3)</h3>
+<p>The spot report can ask USGS StreamStats for low flows, flow durations and flood sizes at the stream under a dropped leaf. StreamStats outlines the basin, measures it, and applies Oregon's regression equations (peaks: Cooper, 2005; low flows and durations: Risley and others, 2008), live, in about 30 seconds. To see how well that works here, the same chain was run at the 9 gauges USGS lists as unregulated, and the estimates were compared with the statistics measured at each gauge (<code>streamstats_check.py</code>, 2026-12-03).</p>
+<div class="scroll"><table>
+<thead><tr><th>Statistic</th><th>Gauges</th><th>Median of estimate ÷ measured</th><th>Within 2 times</th></tr></thead>
+<tbody>
+<tr><td>7-day low flow, once in 10 years (7Q10)</td><td>8</td><td>0.94</td><td>75%</td></tr>
+<tr><td>7-day low flow, once in 2 years (7Q2)</td><td>8</td><td>0.88</td><td>75%</td></tr>
+<tr><td>Median flow</td><td>9</td><td>1.7</td><td>56%</td></tr>
+<tr><td>Flow exceeded 10% of the time</td><td>9</td><td>1.21</td><td>89%</td></tr>
+<tr><td>10-year flood (against this project's station fit)</td><td>9</td><td>1.08</td><td>78%</td></tr>
+<tr><td>100-year flood (against this project's station fit)</td><td>9</td><td>0.77</td><td>67%</td></tr>
+</tbody></table></div>
+<details><summary>By gauge: StreamStats / measured</summary><div class="scroll"><table>
+<thead><tr><th>Gauge</th><th>Drainage area, sq mi (USGS / StreamStats)</th><th>7Q10, cfs</th><th>Median flow, cfs</th><th>100-year flood, cfs</th></tr></thead>
+<tbody><tr><td>Rogue River Below Prospect (14330000)</td><td>379 / 381</td><td>424 / 566</td><td>732 / 1,190</td><td>15,500 / 14,090</td></tr><tr><td>South Fork Rogue River Near Prospect (14332000)</td><td>83.8 / 83.8</td><td>76.1 / 2.06</td><td>132 / 31.3</td><td>2,570 / 5,670</td></tr><tr><td>Big Butte Creek Near Mcleod (14337500)</td><td>245 / 247</td><td>21.3 / 30.5</td><td>166 / 97.4</td><td>6,740 / 8,760</td></tr><tr><td>Elk Creek Near Trail (14338000)</td><td>129 / 130</td><td>9.17 / 0.369</td><td>121 / 59</td><td>14,400 / 12,260</td></tr><tr><td>West Fork Ashland Creek Near Ashland (14353000)</td><td>10.7 / 10.6</td><td>1.8 / 1.21</td><td>4.51 / 5.21</td><td>1,100 / 2,230</td></tr><tr><td>East Fork Ashland Creek Near Ashland (14353500)</td><td>8.14 / 8.06</td><td>0.735 / 1.44</td><td>2.24 / 5.26</td><td>562 / 2,220</td></tr><tr><td>Bear Creek Below Ashland Creek At Ashland (14354200)</td><td>179 / 179</td><td>5.67 / 5.05</td><td>65.6 / 43.2</td><td>7,840 / 12,080</td></tr><tr><td>Bear Creek At Medford (14357500)</td><td>289 / 279</td><td>6.43 / 10.3</td><td>91.4 / 50.5</td><td>11,900 / 14,860</td></tr><tr><td>Star Gulch Near Ruch (14362250)</td><td>16 / 16</td><td>0.0295 / n/a</td><td>2.89 / 1.3</td><td>1,620 / 872</td></tr></tbody></table></div></details>
+<p>Measured values are worked out here from approved daily flows (mostly 1981 on; see the reference page). The median flow runs high, and the low flows miss badly where water is diverted upstream: South Fork Rogue near Prospect and Elk Creek near Trail measure far below the estimate. The page therefore warns when a storage dam is upstream of the spot (the equations do not apply), when StreamStats outlines a basin more than 25% off the page's own stream, and when a basin measure falls outside the range an equation was built on, and it shows each estimate's 90% prediction interval and standard error as USGS publishes them.</p>
+
+<h2 id="layers">Layers and add-ons</h2>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>How it is made</th><th>Source</th><th>Live or pulled</th></tr></thead>
+<tbody>
+<tr><td>Terrain, contours, elevation strip</td><td>3DEP elevation resampled to the page grid. Contours are traced with contourpy from a smoothed copy of the grid. The elevation strip keeps a running minimum, because coarse cells under a narrow canyon can read uphill.</td><td>USGS 3DEP</td><td>Pulled Nov 29, 2026</td></tr>
+<tr><td>Ground elevation at your spot</td><td>Point query of the 1 m 3DEP data</td><td>USGS Elevation Point Query Service</td><td>Live</td></tr>
+<tr><td>City limits, highways</td><td>Incorporated places; primary and secondary roads</td><td>US Census TIGERweb</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Irrigation canals</td><td>Ditches and canals (types 21 and 23), Jackson County only</td><td>Jackson County GIS (US Forest Service data)</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Salmon, steelhead, lamprey</td><td>A species is marked on a stream segment when 3 of 5 points along it lie within about 100 m of that species' mapped habitat, for any use: spawning, rearing or migration. Species: fall and spring Chinook, coho, summer and winter steelhead, coastal cutthroat trout, Pacific lamprey.</td><td>ODFW Fish Habitat Distribution</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Burned areas</td><td>Wildfires since 2000, from MTBS (which maps fires of 1,000 acres or more in the West). Prescribed fires are left out. Where a fire appears more than once, the largest perimeter is kept.</td><td>MTBS (USFS and USGS)</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Live stream flow</td><td>Instantaneous discharge, and daily statistics for the graph's percentile bands</td><td>USGS Water Data API</td><td>Live</td></tr>
+<tr><td>Recent flow normals</td><td>Daily mean flow, water years 1991-2025, for the 1991-2020 monthly normals, the small-stream correction and the flow check. 38 OWRD gauges in the test; 22 USGS gauges.</td><td>USGS Water Data API; OWRD Near Real Time Hydrographics Data</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>River stage, flood stage, forecasts</td><td>NOAA gauges matched to USGS gauges at build time by the USGS id in NOAA's own gauge record; stage, flood categories and forecast read live for each</td><td>NOAA National Water Prediction Service</td><td>Live</td></tr>
+<tr><td>Weather alerts</td><td>Active alerts for the counties of the watershed, and for the dropped point</td><td>National Weather Service</td><td>Live</td></tr>
+<tr><td>Snowpack, reservoir storage</td><td>SNOTEL snow water, depth and precipitation, with NRCS medians. Reservoir medians are 1991 to 2020 by calendar day, worked out from AWDB's daily history.</td><td>NRCS Air and Water Database</td><td>Live</td></tr>
+<tr><td>Agate Reservoir, Willow Lake</td><td>Daily storage. These servers refuse browser reads, so the pages show a snapshot from the build date.</td><td>Reclamation RISE; Oregon Water Resources Department</td><td>Snapshot at build</td></tr>
+<tr><td>Lake levels</td><td>Lost Creek and Applegate, with 1991 to 2020 median level by date</td><td>USGS Water Data API</td><td>Live</td></tr>
+<tr><td>Water supply forecasts</td><td>April to September volume at NRCS forecast points: 50% exceedance, with the 90% and 10% values and percent of normal</td><td>NRCS Air and Water Database</td><td>Live (issued January to June)</td></tr>
+<tr><td>Radar rain</td><td>The 24- or 72-hour radar estimate drawn over the terrain. The reading at a spot is the legend range of the pixel color.</td><td>NOAA MRMS QPE</td><td>Live</td></tr>
+<tr><td>FEMA flood zones</td><td>Flood hazard zones image; zone and base flood elevation at your spot</td><td>FEMA National Flood Hazard Layer</td><td>Live</td></tr>
+<tr><td>Landslides</td><td>Inventory map, and whether your spot lies in a mapped deposit</td><td>DOGAMI SLIDO</td><td>Live</td></tr>
+<tr><td>Geology</td><td>Web Mercator tiles stretched row by row into the page's latitude and longitude frame, and the map unit at your spot</td><td>Macrostrat (CC-BY 4.0), compiled from state and USGS maps</td><td>Live</td></tr>
+<tr><td>Soil</td><td>Map unit outlines. At your spot: the map unit and its dominant component's hydrologic soil group and drainage class.</td><td>NRCS SSURGO via Soil Data Access</td><td>Live</td></tr>
+<tr><td>Land cover</td><td>NLCD 2021 image. The class at your spot and the shares across a basin come from pixel colors matched to the NLCD legend.</td><td>MRLC NLCD 2021</td><td>Live</td></tr>
+<tr><td>Drinking water</td><td>Surface water and groundwater source areas containing your spot</td><td>Oregon DEQ</td><td>Live</td></tr>
+<tr><td>Water rights</td><td>Points of diversion within 400 m (reservoirs, springs, streams, wells), oldest priority first. Owner names are not shown; the links open each right in OWRD's system.</td><td>Oregon Water Resources Department</td><td>Live</td></tr>
+<tr><td>Groundwater wells</td><td>Wells with measured water levels within 2 km, linked to OWRD hydrographs</td><td>Oregon Water Resources Department</td><td>Live</td></tr>
+<tr><td>Flood records and flood sizes</td><td>Record peak and top floods from each gauge's USGS annual peak file. Floods expected once in 2, 5, 10, 25, 50 and 100 years come from a log-Pearson Type III fit by moments to log10 annual peaks, with the station skew and Wilson-Hilferty frequency factors. Where USGS codes peaks as affected by dams or diversions (code 6), only those years are fitted, so the sizes describe today's river. Historic peaks outside the systematic record (code 7) are left out. This is a simple station fit, not the official USGS Bulletin 17C estimate, which also uses regional skew and historic information. Flow now is placed against these sizes.</td><td>USGS peak flow files</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Water temperature</td><td>Latest reading at each gauge that measures it, shown against Oregon's limits: 13 °C where salmon spawn, 16 °C in core cold-water habitat and 18 °C where salmon and trout rear and migrate. Those limits are 7-day averages of daily highs (OAR 340-041-0028), so one reading is only a guide.</td><td>USGS Water Data API</td><td>Live</td></tr>
+<tr><td>Water quality status</td><td>Map of assessed streams, and the status of streams within 300 m of your spot: impaired (Category 5), impaired with a cleanup plan (Category 4A), uses affected</td><td>Oregon DEQ 2018/2020 Integrated Report</td><td>Live</td></tr>
+<tr><td>Climate normals</td><td>Annual precipitation and mean temperature, 4 km cells, at your spot and averaged over the basin. Basin water volume = mean precipitation × basin area.</td><td>PRISM 1991 to 2020 normals, PRISM Climate Group, Oregon State University, prism.oregonstate.edu</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Snowpack and streamflow trends</td><td>Theil-Sen slope, with a two-sided Mann-Kendall test (normal approximation, no tie correction). Snow: April 1 snow water at each SNOTEL station. Flow: water-year mean and August mean from USGS monthly statistics, water years from 1950. Rogue main-stem gauges below Lost Creek Dam reflect dam operation since 1977.</td><td>NRCS AWDB; USGS Water Data API</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Toxic algae</td><td>A link to the Oregon Health Authority's current cyanobacteria advisories. That list is a web page with no data feed, so it is not copied into the pages.</td><td>Oregon Health Authority</td><td>Link</td></tr>
+<tr><td>Addresses (v2.6)</td><td>Address search: one point per building address in the Oregon counties of the Rogue basin (Jackson, Josephine, Curry, Douglas, Klamath). Until 2.5 the pages used Jackson County's own layer, which covered Jackson County only.</td><td>Oregon Address Points, Oregon 9-1-1 Public Safety Answering Points, Oregon Department of Emergency Management and Department of Administrative Services (GEOHub, publicly shared under ORS 276A.509)</td><td>Pulled Dec 3, 2026</td></tr>
+<tr><td>Addresses elsewhere</td><td>When an address is not in Oregon Address Points and you press Drop leaf, the typed address is sent to the US Census Geocoder, which returns a location. The page shows the matched address so you can check it. Nothing is sent while you type.</td><td>US Census Geocoder</td><td>Live, on request</td></tr>
+<tr><td>Fish passage barriers</td><td>Barriers marked blocked or partly passable, matched to the mapped stream within about 130 m. Drawn as triangles. The spot report lists those downstream on the leaf's path. On the Rogue page, names are kept for dams only, to keep the page small. Culverts on small unmapped creeks are not shown.</td><td>ODFW Oregon Fish Passage Barriers</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Threatened coho note</td><td>Where coho are mapped at the spot, a note says Rogue basin coho belong to the Southern Oregon/Northern California Coast population, listed as threatened under the Endangered Species Act. NOAA's critical-habitat map service has no layer for this population, so no habitat line is drawn.</td><td>NOAA Fisheries</td><td>Link</td></tr>
+<tr><td>Landslide susceptibility</td><td>Map, and the class at your spot (statewide overview, plus detailed maps where they exist)</td><td>DOGAMI SLIDO 4.2 susceptibility</td><td>Live</td></tr>
+<tr><td>Post-fire debris-flow hazard</td><td>Basin and stream-segment hazard for fires USGS has assessed. Often empty here, because only recent assessed fires appear.</td><td>USGS post-fire debris-flow hazard assessments</td><td>Live</td></tr>
+<tr><td>Wetlands</td><td>Map, and wetlands within 150 m of your spot, with type, code and acres. The service draws them only at closer scales.</td><td>USFWS National Wetlands Inventory</td><td>Live</td></tr>
+<tr><td>Land manager</td><td>Map, and the agency managing the surface at your spot. Private land is not drawn.</td><td>BLM Surface Management Agency</td><td>Live</td></tr>
+<tr><td>Water quality samples</td><td>Stream samples within about 3 km for E. coli, water temperature, turbidity, phosphorus and dissolved oxygen: count, latest value and date, and median. E. coli is shown against Oregon's recreation criteria: a 90-day geometric mean of 126 per 100 mL, and no single sample over 406 (OAR 340-041-0009). Recent Oregon DEQ results are often missing from the portal, so the latest dates are shown.</td><td>Water Quality Portal (EPA, USGS, NWQMC)</td><td>Live</td></tr>
+<tr><td>Water rights in this watershed</td><td>Surface-water points of diversion (reservoirs, springs, streams) inside the watershed line, fetched by record ID. Each water right and use is counted once; maximum rates are summed by use. Instream rights are counted, and the largest shown, but not summed, because they protect different reaches and seasons. This is a sum of permitted rates, not water use.</td><td>Oregon Water Resources Department</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Boating and river access</td><td>Sites drawn as dots. The spot report gives the nearest two, with a cold-water safety note.</td><td>Oregon State Marine Board</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Stream ID</td><td>The NHDPlus V2 COMID of the reach, looked up live from the leaf's point on the stream and linked to USGS NLDI, for citing a reach or joining other USGS data. Inside Ashland and Wagner, where lines are NHDPlus HR, it is the V2 catchment containing the point.</td><td>USGS NLDI</td><td>Live</td></tr>
+<tr><td>August stream temperature (v2.1)</td><td>Modeled August mean water temperature for each NHDPlus V2 reach: the 1993-2011 baseline and the 2080s A1B scenario, the length-weighted mean of NorWeST's 1 km segments on that reach. 3,297 of the 4,001 Rogue basin reaches have a value; the gaps are mostly short connectors and lake paths. On the Ashland and Wagner pages, a fine HR creek gets the value of the V2 reach with the same name within 300 m; unnamed HR creeks get none. Modeled, not measured, and not the same measure as Oregon's limits (a 7-day average of daily highs).</td><td>USFS NorWeST (doi.org/10.2737/RDS-2016-0033)</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Drinking-water intakes (v2.1)</td><td>12 public water systems that take water from a stream or lake, placed on the NHDPlus V2 reach holding the river mile Oregon DEQ publishes, or the reach nearest the town, or a lake outlet. No intake coordinates are stored. The stream card names the next intake downstream and the travel time to the end of its reach, with the same range as other times; other intakes downstream are listed in a note. Groundwater systems (Butte Falls, Big Butte Springs) are not intakes.</td><td>Oregon Health Authority system inventory; Oregon DEQ Rogue drinking-water maps</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Reference page (v2.1)</td><td>One page for all watersheds: every Rogue basin reach with its NorWeST temperature and EPA StreamCat figures (forest, developed land, farmland, impervious surface, wetland, road and dam density, precipitation, base flow index, elevation; NLCD 2019 and PRISM 1991-2020); low-flow, flow-duration and flood statistics at the 22 USGS gauges, published (USGS GageStats) next to a single-method calculation from approved daily flows; the intakes and who buys water from whom; a 34-term glossary and 22 reading links (each checked). The Stream ID on a stream card links to the reach there.</td><td>USFS NorWeST; EPA StreamCat; USGS GageStats and daily values; OHA; DEQ</td><td>Pulled Nov 30, 2026</td></tr>
+<tr><td>Past-day replay (v2.3)</td><td>Settings, River flow, "A past day": the USGS daily mean flow at every gauge on the page for the chosen day, read live from USGS, spread to every stream with the same method as live flow. Gauges with no record that day are left out, as in live mode. Presets: Dec 23, 1964 (record flood at Grants Pass) and Jan 1, 1997 (record at Bear Creek at Medford). A daily mean is lower than the day's peak (Grants Pass: 124,000 cfs mean on Dec 23, 1964; 152,000 cfs peak). Reservoir hold time is not shown in replay, because past storage is not read.</td><td>USGS Water Data API daily values</td><td>Live, on request</td></tr>
+<tr><td>Reservoir hold time (v2.3)</td><td>Mean residence time = storage now ÷ release now, for Lost Creek Lake (NRCS AWDB storage; release at USGS 14337600 Rogue River near McLeod) and Applegate Lake (storage; release at USGS 14362000 Applegate River near Copper). Shown in the card note when the leaf passes the lake; not added to the travel times, because water near the outlet leaves sooner than the average and a stratified lake holds its deep water longer. Other reservoirs lack live storage or a gauge just below the dam.</td><td>NRCS AWDB; USGS Water Data API</td><td>Live</td></tr>
+<tr><td>Flow statistics at your stream (v2.3)</td><td>USGS StreamStats at the leaf's point on its stream: low flows (7Q2, 7Q10), median, 10% and 95% duration flows, median August flow, and the 2-, 10- and 100-year floods, each with USGS's 90% prediction interval and standard error. Warnings for a storage dam upstream, a basin outline more than 25% off the page's stream, and basin measures outside an equation's range. Checked at the unregulated gauges (see <a href="#streamstats">StreamStats estimates</a>).</td><td>USGS StreamStats (ss-delineate, ss-hydro, NSS)</td><td>Live, on request</td></tr>
+<tr><td>USGS data service (v2.4)</td><td>All USGS readings (live flow, lake level, water temperature, 30-day series, past days, flood peaks) come from the USGS Water Data API, which replaced USGS WaterServices; WaterServices was slowed from Nov 16, 2026 and shuts off Feb 22, 2027. The new API has no daily percentiles, so the 30-day graph's bands and the daily medians are worked out from each gauge's approved daily means; against USGS's own daily medians the difference was 0.0% to 0.9% (median over the 366 calendar days) at four gauges. Rebuilds were checked to give the same results as the old service: daily flows (21,185 days, none differing), gauge statistics, lake medians, flood fits (historic peaks kept out by a list saved from the old peak files) and hourly series (8,730 of 8,730 hours).</td><td>USGS Water Data API (api.waterdata.usgs.gov)</td><td>Live; 1,000 requests an hour per address without a key</td></tr>
+<tr><td>NOAA forecast on the card (v2.4)</td><td>For the card's reach (its NHDPlus COMID): the National Water Model's latest estimate, the highest flow in its 18-hour forecast and, when published, in its 10-day forecast. Shown beside this page's own estimate, as an independent check from a national model.</td><td>NOAA National Water Prediction Service (NWPS) API</td><td>Live</td></tr>
+<tr><td>Flooding now and 5-day flood forecast (v2.4)</td><td>NOAA's experimental inundation extents, terrain-based (height above nearest drainage); empty unless a river is high. They miss levees and channel detail.</td><td>NOAA maps.water.noaa.gov (nwm/ana_inundation_extent; rfc/rfc_based_5day_max_inundation_extent)</td><td>Live</td></tr>
+<tr><td>Spill planning (v2.4)</td><td>For an amount entered at the leaf's stream: at each drinking-water intake downstream, the arrival of the front (eq. 18), the peak (eqs. 14 and 15, segment by segment along the page's streams with today's modeled flow, NHDPlus mean annual flow and drainage area) and the passage to 10% of the peak (eq. 19), and the peak concentration (eq. 7 and eq. 4 rearranged), most probable and fastest likely (Jobson's 99% envelope). Conservative and fully mixed, so a worst case for concentration. Stops at a reservoir. Checked against Jobson's example 1: velocities 0.264 and 0.646 m/s reproduced; unit peaks 108 and 214 per second against the report's rounded 100 and 202.</td><td>Jobson (1996)</td><td>Computed in the page</td></tr>
+<tr><td>If you pave or roof part of this spot (v2.4)</td><td>NRCS curve-number runoff for one storm entered by the visitor (default 2 inches in 24 hours): lawn or woods in good condition against impervious cover (CN 98), for the soil's hydrologic group from SSURGO (a dual group taken as undrained). The difference is shown as the volume a rain garden, dry well or permeable paving would need to hold. Local stormwater rules set the design storm and method for a permit.</td><td>USDA SCS (1986), TR-55, table 2-2a</td><td>Computed in the page</td></tr>
+<tr><td>Range of leaves (v2.4)</td><td>Twelve faint leaves travel at speeds spread evenly, in log terms, across the 80% travel-time range of the stream the leaf starts on, so the spread of likely arrival times can be seen as well as read (hypothetical outcomes; Hullman and others, 2015). Off under Settings, Map layers.</td><td>This project's calibration ranges</td><td>Computed in the page</td></tr>
+<tr><td>Accuracy log (v2.4)</td><td>Each rebuild hides each USGS gauge in turn for the last 7 days, estimates it from the others with the page's method and appends the result to data/accuracy_log.csv (<code>python flow_test.py log</code>), so the method's accuracy is tracked over time, not only tested once.</td><td>USGS Water Data API daily values</td><td>Weekly, with the rebuild</td></tr>
+<tr><td>Land that drains to your spot</td><td>Basin outline from USGS NLDI: the NHDPlus V2 catchment containing the point plus everything upstream, so it can reach a little past the point. Area is computed from the outline on the WGS84 ellipsoid (spherical approximation). Elevation and slope come from the page's terrain grid, so slope reads gentler than true. Land cover comes from NLCD pixels. Streams, fish, reservoirs, gauges and burned share come from the page's own layers.</td><td>USGS NLDI and the sources above</td><td>Live</td></tr>
+</tbody></table></div>
+
+<h2 id="dictionary">Data dictionary</h2>
+<h3>Leaf path (CSV)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Column</th><th>Meaning</th><th>Units</th></tr></thead>
+<tbody>
+<tr><td>part</td><td>downhill (the run to the first stream), stream, or reservoir</td><td></td></tr>
+<tr><td>distance_km, distance_mi</td><td>Distance along the path from the drop point</td><td>km, mi</td></tr>
+<tr><td>lat, lon</td><td>Position</td><td>WGS84 degrees</td></tr>
+<tr><td>elevation_m, elevation_ft</td><td>Map terrain (3DEP resampled), running minimum along streams</td><td>m, ft</td></tr>
+<tr><td>stream, stream_order</td><td>NHDPlus name and Strahler order</td><td></td></tr>
+<tr><td>discharge_cfs, discharge_m3s</td><td>Modeled flow on that segment at download time</td><td>cfs, m³/s</td></tr>
+<tr><td>speed_ft_s, speed_m_s</td><td>Modeled mean speed</td><td>ft/s, m/s</td></tr>
+<tr><td>hours_from_drop</td><td>Modeled travel time from the drop point</td><td>hours</td></tr>
+</tbody></table></div>
+<p>The first line is a comment giving the watershed, build date, download time, flow mode and slider setting.</p>
+<h3>Leaf path (GeoJSON)</h3>
+<p>A LineString with coordinates [lon, lat, elevation_m], with properties name, watershed, flow, flowPercent, hoursToEdge and note. A second feature is the drop point, with groundElevationFt from 3DEP 1 m when it was read.</p>
+<h3>Conditions now (CSV)</h3>
+<p>Columns: type, name, id, source, lat, lon, date, value, unit, median_for_date, percent_of_median, capacity_af, percent_full, note. Row types:</p>
+<ul>
+<li>stream gauge (cfs)</li>
+<li>reservoir storage (acre-feet)</li>
+<li>lake level (feet, on the datum USGS publishes for that lake gauge)</li>
+<li>snow water equivalent, snow depth and precipitation since Oct 1 (inches)</li>
+<li>radar rain at your spot</li>
+</ul>
+<h3>All streams (GeoJSON)</h3>
+<p>One LineString per mapped stream segment inside the watershed, in WGS84. Properties:</p>
+<ul>
+<li>index; downstream_index (-1 at the outlet)</li>
+<li>name; order (Strahler)</li>
+<li>length_km; drainage_km2</li>
+<li>reservoir (if a dam lake)</li>
+<li>erom_mean_cfs and erom_monthly_cfs (12 values, January to December); erom_mean_speed_ft_s and erom_monthly_speed_ft_s</li>
+<li>scaled_by_gauge (the USGS gauge that scales live flow)</li>
+<li>fish_odfw (species)</li>
+<li>model_now_cfs and model_now_speed_ft_s (the page's values at download time)</li>
+</ul>
+<p>Metadata gives the build date, download time, version, flow mode and slider setting.</p>
+<h3>Basin (GeoJSON)</h3>
+<p>The NLDI basin polygon, with properties source, comid (the NHDPlus V2 catchment), areaKm2 and retrieved (time).</p>
+
+<h2 id="limits">Known limits</h2>
+<ul>
+<li>Travel times are often off by up to a factor of two. Reservoir holding time, tides in the lower Rogue estuary (about 10 km), irrigation withdrawals and returns, and the City of Ashland's intake are not modeled.</li>
+<li>Wagner Creek has no active USGS gauge, so its flow is scaled from Bear Creek at Medford. Lower Ashland Creek is scaled from Bear Creek below Ashland Creek.</li>
+<li>Bear Creek and the Rogue use medium-resolution lines, so the downhill run to the first stream can be long there.</li>
+<li>Live readings are provisional agency data.</li>
+<li>Agate Reservoir and Willow Lake are build-date snapshots. Reeder Reservoir has no public feed, so it is not shown.</li>
+<li>Radar rain is radar-only, and mountains block the beam in places, so it can read low.</li>
+<li>Irrigation diversions are not modeled. OWRD lists daily records for the Phoenix Canal, Bear Creek Canal and the Talent, Ashland and East laterals, but its public records end in 1996. Reclamation's RISE has daily flow for the Talent (Middle) Canal near Ashland only from April 2025, too short to test, and it carries Emigrant Lake water rather than measuring a Bear Creek diversion. No diversion data page was found on the Talent Irrigation District site. Gauge readings below a diversion include its effect.</li>
+<li>Canals cover Jackson County only. Address search uses Oregon Address Points; in California it uses the US Census geocoder, which matches address ranges and can pick a nearby or differently prefixed address, so check the matched address it shows.</li>
+<li>The Applegate, Illinois, Little Butte and Evans pages use medium-resolution stream lines only.</li>
+<li>Reference layers come from outside services. Each loads only if that service is up.</li>
+<li>The fish match is by distance, so on a segment beside a tributary it can pick up the neighbor's species.</li>
+<li>FEMA zones show the official map, not a forecast. Landslide mapping is incomplete in places.</li>
+<li>Drinking-water intakes are placed by published river mile or town, good to about one stream segment (1 to 3 km). The travel time to an intake is the same estimate as other times, not a spill model: it does not include mixing, spreading or the dilution of what is spilled. For a spill, call the Oregon Emergency Response System, 1-800-452-0311.</li>
+<li>Flow statistics depend on the years used. On the dammed Rogue and Applegate, the published USGS low-flow values come from earlier years than the ones worked out here (1981 on), so they can differ several times over; the reference page shows both with their years.</li>
+</ul>
+
+<h2 id="versions">Version history</h2>
+<ul>
+<li><strong>2.6, Dec 3, 2026:</strong> address search moves to the statewide Oregon Address Points, which may be shared and reused, and now covers Josephine, Curry, Douglas and Klamath counties as well as Jackson (before, Jackson County only, with the US Census geocoder elsewhere in Oregon); licenses chosen for a public release: MIT for the code, CC BY 4.0 for page text and processed data.</li>
+<li><strong>2.5, Dec 3, 2026:</strong> terrain fix: every page's terrain (heights, shading, contours, the downhill run and the elevation strip) had been stretched north to south by 34 to 35% since version 1.0, because the USGS 3DEP image service keeps pixels square in degrees and widened the latitude range of each request (Rogue: 41.5621 to 43.4527 returned for a 41.8054 to 43.2094 frame). The saved terrain is now resampled onto each page's frame, and new downloads ask for the right shape. Checked against USGS point elevations at 38 random spots in five watersheds: median error 36 to 312 m before, 3 to 12 m after; stream points lower than the ground 400 m to each side: Bear Creek 22% to 83%, Applegate 24% to 92%. Found by the MapLibre prototype session.</li>
+<li><strong>2.4, Dec 3, 2026:</strong> moved to the USGS Water Data API ahead of WaterServices' shutdown (results checked identical); NOAA National Water Model estimate and forecast on the card; NOAA flooding now and 5-day flood forecast layers; spill planning at drinking-water intakes (Jobson, 1996); runoff if part of a spot is paved or roofed (TR-55); a range of faint leaves showing the travel-time spread; a weekly accuracy log; page code slimmed (comments removed from the page copy) to keep the Rogue page under 3 MB.</li>
+<li><strong>2.3, Dec 3, 2026:</strong> replay of any past day from USGS daily records (presets for the Dec 1964 and Jan 1997 floods); reservoir hold time for Lost Creek and Applegate lakes; 90% confidence ranges on every flood size (parametric bootstrap) and the USGS published flood sizes beside them; flow statistics at any stream from USGS StreamStats, live, with warnings, checked at 9 unregulated gauges.</li>
+<li><strong>2.2, Dec 3, 2026:</strong> layout for phones, tablets and desktops: one left column holds the title, the watershed tabs, the search and the stream card with the spot report under it; on phones the card is a bottom sheet and Settings a sheet with its own close button; the elevation strip appears once a leaf drops; watershed tabs use short names (the missing space in "AshlandCreek" is gone); card rows stack label over value. Methods: accuracy of each estimate, coordinates, datums and units, data availability and reproducibility, and a reference list with DOIs checked against Crossref. Reference page: CSV downloads of the reaches shown or all 4,001, and how to cite it.</li>
+<li><strong>2.1, Dec 1, 2026:</strong> reference data on the pages: modeled August stream temperature (USFS NorWeST) and the next public drinking-water intake downstream, with travel time, on the stream card; a new reference page with every stream reach (temperature and EPA StreamCat watershed figures), gauge low-flow and flood statistics, intakes, a glossary and further reading. Code checked in a sandbox and moved in: the build runs 42.9 s to 19.2 s with identical output; whole numbers stored without ".0" (pages 12 to 16 KB smaller); the leaf's clock now equals the card's time on arrival (the downhill step overshot by up to 49 s); unused code removed; property tests added (all pass except two that show known traits of the flow model: travel time can rise slightly when one gauge alone rises, and flow below a confluence is often less than the two streams above add up to).</li>
+<li><strong>2.0, Nov 30, 2026:</strong> typical months re-based on 1991-2020 gauge records instead of EROM's 1971-2000 flows; small streams with no gauge upstream corrected from the nearest small-stream gauges, USGS and OWRD; 38 OWRD gauges added to the flow check (median error for streams with no gauge upstream 99% to 88% across 46 gauges; USGS-only results unchanged). OWRD gauges cannot be read live. Bear Creek irrigation diversions are still not modeled: OWRD's public daily canal records end in 1996.</li>
+<li><strong>1.9, Nov 30, 2026:</strong> flow between gauges now adds in live flow from the gauges upstream and scales only the inflow below them (flow check: median error 35% to 20% across 21 gauges); the stream card names the gauges used and the tested error for that kind of estimate.</li>
+<li><strong>1.8, Nov 30, 2026:</strong>
+  <ul>
+  <li>New data: fish passage barriers on the map and along the leaf's path, a threatened coho note, landslide susceptibility, post-fire debris-flow hazard, wetlands, land manager, water quality samples, water rights by watershed, and boating and river access.</li>
+  <li>Travel times: an 80% range for each stream from its gauge's speed measurements, and storm timing rechecked with tributary-driven peaks set aside, plus a summer low-flow check (see Calibration).</li>
+  <li>Data and links: stream IDs (NHDPlus COMID) and an all-streams GeoJSON download.</li>
+  <li>Keyboard and maintenance: keyboard use of the map, a live-feed health check, and a rebuild change log.</li>
+  </ul></li>
+<li><strong>1.7, Nov 30, 2026:</strong> storm speeds calibrated: the exponent above normal flow is 0.955, fitted to 350 storm peaks; the speed check improved from a median 0.90 to 0.96. Travel-time rounding fixed (no more "24 h" or "60 min").</li>
+<li><strong>1.6, Nov 30, 2026:</strong> model speeds checked against 3,377 USGS field measurements and storm-peak timing; flood records and flood sizes per gauge; live water temperature; DEQ water quality layer and spot status; PRISM climate normals at a spot and per basin; snowpack and streamflow trends; below-dam notes; toxic algae advisory link; text-only report; correction form; Census geocoder for addresses outside Jackson County; four new watersheds (Applegate, Illinois, Little Butte, Evans); plain-language guides in English and Spanish; rebuild script, citation file and archive bundle.</li>
+<li><strong>1.5, Nov 30, 2026:</strong> NOAA flood status and forecasts per gauge, NWS alerts, 30-day gauge graphs with percentile bands, NRCS water supply forecasts, basin facts for any spot (USGS NLDI), spot report (flood zone, geology, landslides, soil, land cover, drinking water, water rights, wells), reference layers, fish by stream, burned areas, travel-time ranges, share link, print summary, this methods page.</li>
+<li><strong>1.4, Nov 30, 2026:</strong> gauge list with USGS links; a source and date on every number.</li>
+<li><strong>1.3, Nov 30, 2026:</strong> coordinates and 1 m elevation, US or metric units, CSV and GeoJSON downloads, irrigation canals, Agate and Willow Lake, USGS lake levels.</li>
+<li><strong>1.2, Nov 30, 2026:</strong> snowpack, reservoir storage and radar rain.</li>
+<li><strong>1.1, Nov 30, 2026:</strong> NHDPlus HR lines for Ashland and Wagner; contours, city limits and highways.</li>
+<li><strong>1.0, Nov 29, 2026:</strong> first build.</li>
+</ul>
+
+<h2 id="accuracy">Accuracy of each estimate</h2>
+<p>What is known about the error of each kind of number on the pages, from this project's own tests or from the source's published accuracy. Where neither exists, the page says "estimate" and gives no accuracy.</p>
+<div class="scroll"><table>
+<thead><tr><th>Number</th><th>Accuracy</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>Flow at a USGS gauge</td><td>Provisional reading as published</td><td>USGS Water Data API; USGS revises provisional data before approval</td></tr>
+<tr><td>Flow between gauges</td><td>Median daily error 8% (9 USGS gauges), 18% (13 USGS and OWRD gauges)</td><td>This project's leave-one-out flow check, water years 2011-2025 (<a href="#flowcheck">flow check</a>)</td></tr>
+<tr><td>Flow on a stream with no gauge upstream</td><td>Median daily error 47% (12 USGS gauges), 88% (46 USGS and OWRD gauges)</td><td>Same check; most small OWRD creeks are irrigated or below dams</td></tr>
+<tr><td>Water speed</td><td>Median 0.95 of measured; within 2 times for 78% of 3,377 measurements</td><td>USGS field measurements since 2000 at 22 gauges (<a href="#check">model check</a>)</td></tr>
+<tr><td>Travel time</td><td>Shown with an 80% range per stream; storm time ÷ observed peak lag 1.13 to 1.95 by reach</td><td>Calibration to 350 storm peaks and the speed measurements (<a href="#calib">calibration</a>)</td></tr>
+<tr><td>August stream temperature</td><td>r² 0.91, root-mean-square prediction error 1.10 °C, mean absolute prediction error 0.72 °C for the regional model</td><td>Isaak et al. (2017), from 63,641 monitoring site-years; not re-tested here</td></tr>
+<tr><td>Flood sizes (1 in 2 to 1 in 100 years)</td><td>90% confidence range shown with each size (version 2.3): the 5th to 95th percentile of 2,000 parametric bootstrap refits. Sampling error only; it leaves out error in the distribution choice and in the peaks themselves. Example: Bear Creek at Medford 100-year flood 14,860 cfs, 90% range 9,860 to 22,280.</td><td>Log-Pearson III by moments on this project's fit years; USGS published values (GageStats) are shown beside them and can differ a lot where they use years before the dams (Rogue at Grants Pass 100-year: 94,270 cfs fitted to 1977 on, 200,000 published). The official method is Bulletin 17C (England et al., 2018), with expected moments, regional skew and historic floods.</td></tr>
+<tr><td>Trends</td><td>Shown with the Mann-Kendall p value; "clear" means p &lt; 0.05</td><td>Theil (1950), Sen (1968), Mann (1945), Kendall (1975)</td></tr>
+<tr><td>Land figures upstream (reference page)</td><td>As published; NLCD 2019 classes</td><td>Hill et al. (2016)</td></tr>
+<tr><td>StreamStats estimates at a spot</td><td>USGS standard errors of about 33% to 39% (floods) and 68% to 72% (low flows); here, at 8 unregulated gauges, 7Q10 median ratio 0.94 (75% within 2 times), median flow 1.7 (56%)</td><td>Cooper (2005); Risley and others (2008); <a href="#streamstats">this project's check</a></td></tr>
+<tr><td>Reservoir hold time</td><td>An average for the whole lake; individual water can leave in hours or stay for months</td><td>Storage ÷ outflow, live</td></tr>
+<tr><td>Spill timing and strength</td><td>Jobson's peak-velocity equation without slope has R² 0.62 and an RMS error of 0.17 m/s (986 measurements); the leading edge arrives at 0.890 of the peak time (R² 0.989); unit-peak concentration RMS error 0.426 natural-log units. Jobson advises calibrating to the river where measurements exist.</td><td>Jobson (1996)</td></tr>
+<tr><td>NOAA forecast for a reach</td><td>A national model; NOAA publishes no reach-level accuracy for this page's streams. Shown as a second opinion, beside this page's estimate</td><td>NOAA National Water Model</td></tr>
+<tr><td>Map terrain</td><td>Median difference from USGS 1 m point elevations 3 to 12 m at 38 random spots (version 2.5; 36 to 312 m before the fix). The grid is coarse (about 100 to 600 m cells), so narrow canyons read shallower than they are</td><td>USGS 3DEP, checked against the USGS Elevation Point Query Service</td></tr>
+<tr><td>Intake placement</td><td>About one stream segment (1 to 3 km)</td><td>Published river miles (Oregon DEQ) placed on NHDPlus V2</td></tr>
+</tbody></table></div>
+
+<h2 id="datums">Coordinates, datums and units</h2>
+<ul>
+<li><strong>Coordinates:</strong> latitude and longitude on WGS84, in decimal degrees (6 places in downloads, about 0.1 m).</li>
+<li><strong>Elevations:</strong> USGS 3DEP, which is referenced to NAVD88. The map terrain is resampled to the page grid (cells of about 100 m to 600 m), so it is smoother than the 1 m point elevation read at a dropped leaf.</li>
+<li><strong>Lake levels:</strong> as USGS publishes them for each lake gauge (labeled with that gauge's datum in the conditions download).</li>
+<li><strong>Flow and speed:</strong> cubic feet per second and feet per second internally; US or metric on screen (1 cfs = 0.0283168 m³/s; 1 ft = 0.3048 m).</li>
+<li><strong>Time:</strong> readings carry the agency's own time stamp, shown in the visitor's local time.</li>
+<li><strong>Stream identifiers:</strong> NHDPlus V2 COMID, so any reach can be joined to USGS and EPA data (McKay et al., 2012).</li>
+</ul>
+
+<h2 id="availability">Data availability and reproducibility</h2>
+<ul>
+<li>Every number names its source and date on the page. Live values are read by the visitor's browser from the agency at view time; everything else was pulled on the dates in the layer table.</li>
+<li>Each version is archived with its code, page template, processed data and a SHA-256 manifest of every file (<code>make_archive.py</code>), so a page can be rebuilt and checked byte for byte. Version 2.1 was rebuilt from its archive's inputs and matched.</li>
+<li>The model checks (speed, storm timing, leave-one-out flow) and property tests of the engine and build are scripted and rerun on each full rebuild.</li>
+<li>Licenses: the code is under the MIT license; page text and processed data made by this project are under Creative Commons Attribution 4.0 (CC BY 4.0). Source data keep their own terms: most are US government works in the public domain; PRISM, Macrostrat, the Oregon State Marine Board, Jackson County GIS (canals) and Oregon Address Points ask for credit, given in the layer table. A public deposit of the code and processed data with a DOI is being prepared; until it is out, they are available from Ben The Builder Inc on request.</li>
+<li>Not an official product of any agency named on these pages, and no endorsement is implied. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau. Near-real-time Oregon Water Resources Department flows are provisional and subject to revision.</li>
+<li>Corrections: use "Report a correction" on any map page. Each correction is checked against its source before a page changes.</li>
+</ul>
+
+<h2 id="references">References</h2>
+<ul class="refs">
+<li>Cooper, R.M. (2005). <em>Estimation of peak discharges for rural, unregulated streams in western Oregon.</em> U.S. Geological Survey Scientific Investigations Report 2005-5116. <a href="https://doi.org/10.3133/sir20055116">doi.org/10.3133/sir20055116</a></li>
+<li>Daly, C., Halbleib, M., Smith, J.I., et al. (2008). Physiographically sensitive mapping of climatological temperature and precipitation across the conterminous United States. <em>International Journal of Climatology</em> 28, 2031-2064. <a href="https://doi.org/10.1002/joc.1688">doi.org/10.1002/joc.1688</a></li>
+<li>England, J.F., Jr., Cohn, T.A., Faber, B.A., et al. (2018). <em>Guidelines for determining flood flow frequency, Bulletin 17C.</em> U.S. Geological Survey Techniques and Methods 4-B5. <a href="https://doi.org/10.3133/tm4B5">doi.org/10.3133/tm4B5</a></li>
+<li>Hill, R.A., Weber, M.H., Leibowitz, S.G., Olsen, A.R., Thornbrugh, D.J. (2016). The Stream-Catchment (StreamCat) Dataset: a database of watershed metrics for the conterminous United States. <em>Journal of the American Water Resources Association</em> 52(1), 120-128. <a href="https://doi.org/10.1111/1752-1688.12372">doi.org/10.1111/1752-1688.12372</a></li>
+<li>Isaak, D.J., Wenger, S.J., Peterson, E.E., Ver Hoef, J.M., Nagel, D.E., Luce, C.H., et al. (2017). The NorWeST summer stream temperature model and scenarios for the western U.S. <em>Water Resources Research</em> 53(11), 9181-9205. <a href="https://doi.org/10.1002/2017WR020969">doi.org/10.1002/2017WR020969</a>. Data: <a href="https://doi.org/10.2737/RDS-2016-0033">doi.org/10.2737/RDS-2016-0033</a></li>
+<li>Jobson, H.E. (1996). <em>Prediction of traveltime and longitudinal dispersion in rivers and streams.</em> U.S. Geological Survey Water-Resources Investigations Report 96-4013. <a href="https://doi.org/10.3133/wri964013">doi.org/10.3133/wri964013</a></li>
+<li>Hullman, J., Resnick, P., Adar, E. (2015). Hypothetical outcome plots outperform error bars and violin plots for inferences about reliability of variable ordering. <em>PLOS ONE</em> 10(11), e0142444. <a href="https://doi.org/10.1371/journal.pone.0142444">doi.org/10.1371/journal.pone.0142444</a></li>
+<li>Kendall, M.G. (1975). <em>Rank Correlation Methods</em>, 4th ed. London: Charles Griffin.</li>
+<li>Leopold, L.B., Maddock, T., Jr. (1953). <em>The hydraulic geometry of stream channels and some physiographic implications.</em> U.S. Geological Survey Professional Paper 252. <a href="https://doi.org/10.3133/pp252">doi.org/10.3133/pp252</a></li>
+<li>Mann, H.B. (1945). Nonparametric tests against trend. <em>Econometrica</em> 13, 245-259. <a href="https://doi.org/10.2307/1907187">doi.org/10.2307/1907187</a></li>
+<li>McKay, L., Bondelid, T., Dewald, T., et al. (2012). <em>NHDPlus Version 2: User Guide.</em> U.S. Environmental Protection Agency and U.S. Geological Survey.</li>
+<li>Multi-Resolution Land Characteristics Consortium. <em>National Land Cover Database 2021.</em> U.S. Geological Survey. <a href="https://www.mrlc.gov/">mrlc.gov</a></li>
+<li>Risley, J., Stonewall, A., Haluska, T. (2008). <em>Estimating flow-duration and low-flow frequency statistics for unregulated streams in Oregon.</em> U.S. Geological Survey Scientific Investigations Report 2008-5126. <a href="https://doi.org/10.3133/sir20085126">doi.org/10.3133/sir20085126</a></li>
+<li>Sen, P.K. (1968). Estimates of the regression coefficient based on Kendall's tau. <em>Journal of the American Statistical Association</em> 63, 1379-1389. <a href="https://doi.org/10.1080/01621459.1968.10480934">doi.org/10.1080/01621459.1968.10480934</a></li>
+<li>U.S. Department of Agriculture, Soil Conservation Service (1986). <em>Urban Hydrology for Small Watersheds</em>, Technical Release 55, 2nd ed.</li>
+<li>Theil, H. (1950). A rank-invariant method of linear and polynomial regression analysis. <em>Proceedings of the Royal Netherlands Academy of Sciences</em> 53, 386-392, 521-525, 1397-1412.</li>
+</ul>
+<p class="small">DOIs were checked against Crossref on Dec 3, 2026. Agency data services are cited in the layer table with their pull dates.</p>
+
+<h2 id="cite">How to cite</h2>
+<p class="cite">Ben The Builder Inc. (2026). <em>Rogue Valley watershed leaf simulator</em> (Version 2.6) [Interactive web application]. Ashland, Oregon. Retrieved [date] from [page address].</p>
+<p>Please also cite the underlying data you use: for example USGS NHDPlus V2 (McKay et al., 2012), USGS Water Data API, NRCS AWDB, and the other sources in the table above.</p>
+<p>A machine-readable citation is in <code>CITATION.cff</code>. Each version can be bundled with its code and processed data by <code>make_archive.py</code> for deposit in a public archive that issues a DOI.</p>
+<p class="muted">Rebuild scripts and source data are kept by Ben The Builder Inc and are available on request. <code>rebuild_all.ps1</code> checks every live feed (<code>feed_check.py</code>), refreshes the snapshots, rebuilds the pages and adds a dated entry to the change log.</p>
+<h2 id="access">Accessibility</h2>
+<ul>
+<li><strong>Keyboard:</strong> a skip link goes to address search. Tab moves through every control. On the map, arrow keys move the view and Enter drops a leaf at the center.</li>
+<li><strong>Screen readers:</strong> status messages are announced. The "Text-only report" lists the whole path and the spot facts as text.</li>
+<li><strong>Checks:</strong> text is at least 12 px, and contrast is checked by html_check.</li>
+<li><strong>Not yet done:</strong> testing with screen-reader users and teachers.</li>
+</ul>
+</main>
+</body>
+</html>
