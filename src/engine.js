@@ -26,7 +26,7 @@
   const now = new Date();
   const state = {
     month: now.getMonth() + 1, mode: "live", mult: 1, speedIdx: D.timescale, colorBy: "discharge",
-    live: {}, liveAt: {}, liveTime: null, liveOk: false, Q: new Float32Array(NSEG), V: new Float32Array(NSEG),
+    live: {}, liveAt: {}, liveTime: null, liveOk: false, Q: new Float32Array(NSEG), V: new Float32Array(NSEG), bal: new Int8Array(NSEG),
     leaf: null, hoverSeg: -1, labels: true, contours: true, cities: true, roads: true, canals: true, swarm: true, fires: false, snow: true, res: true, rain: "off",
   };
   const OVL = [];                     // image overlays added by extras.js: {img, on, alpha}
@@ -100,6 +100,45 @@
   // inflow below them is scaled, by the downstream gauge's local-inflow ratio. With no gauge upstream, the stream's normal
   // (EROM, corrected on small streams) is scaled by the downstream gauge's reading ÷ its recent normal. Live mode uses
   // readings; typical-month mode uses each gauge's recent normal in place of a reading. Leave-one-out test: flow_test.py.
+  // v2.6.2: flow adds up where streams meet. Each stream was scaled on its own (small streams by the nearby small-stream
+  // gauges, larger ones by the gauge downstream), so a stream could carry less than the streams flowing into it. Streams
+  // are now walked from the top down: where EROM's own monthly flows add up (within 2%), a stream carries at least what
+  // flows into it (a lake or reservoir counts only where a gauge measures its release); a gauge's own stream keeps its
+  // reading. Where EROM's flows themselves fall short (Little Butte Creek below the forks: 105 + 77 cfs above, 25.8 below,
+  // February), the page follows EROM: adding up there moved flows further from 896 measured monthly means.
+  const GSEG = new Set(D.gauges.map((G) => G.seg));                     // a gauge on a lake segment measures the release
+  const UPS = []; for (let i = 0; i < NSEG; i++) { const d = S.dn[i]; if (d >= 0 && (S.lake[i] < 0 || GSEG.has(i))) (UPS[d] = UPS[d] || []).push(i); }
+  const ORD = (() => {                                                    // segments ordered upstream first
+    const nUp = new Int32Array(NSEG); for (let i = 0; i < NSEG; i++) if (S.dn[i] >= 0) nUp[S.dn[i]]++;
+    const out = []; for (let i = 0; i < NSEG; i++) if (!nUp[i]) out.push(i);
+    for (let k = 0; k < out.length; k++) { const d = S.dn[out[k]]; if (d >= 0 && !--nUp[d]) out.push(d); }
+    return out;
+  })();
+  // At a gauge whose own reading is less than the streams above it add up to, the ungauged inflow above the gauge (up to
+  // the next gauges) is scaled down to fit; flow from the gauges above is kept. The inflow is held to at least a quarter:
+  // where the gauges above alone deliver more than the reading (August diversions on Bear Creek), the loss is on the main
+  // stem, and the side streams keep flowing (as measured on Jackson and Griffin Creeks). Floors tried: 0.03, 0.1, 0.25, 0.5
+  // against the measured means; 0.25 is the highest that keeps every property test passing.
+  const EADD = new Uint8Array(NSEG * 13);                               // 1 where EROM's own monthly flow adds up (2%)
+  for (let i = 0; i < NSEG; i++) for (let m = 0; m <= 12; m++) { let e = 0; for (const u of UPS[i] || []) e += D.q[u][m] || D.q[u][0] || 0.01; EADD[i * 13 + m] = (D.q[i][m] || D.q[i][0] || 0.01) >= 0.98 * e ? 1 : 0; }
+  function balance(atG) {
+    const Q = state.Q, B = state.bal; B.fill(0);
+    for (const i of ORD) {
+      const ups = UPS[i]; if (!ups || S.lake[i] >= 0) continue;
+      let s = 0; for (const u of ups) s += Q[u];
+      if (atG[i] < 0) { if (s > Q[i] && EADD[i * 13 + state.monthUsed]) { Q[i] = s; B[i] = 1; } continue; }
+      if (s <= Q[i] * (1 + 1e-9)) continue;
+      const tree = [], F = new Map();                                     // F: flow from gauges above, per segment
+      const walk = (j) => {
+        if (atG[j] >= 0 || S.lake[j] >= 0) { F.set(j, Q[j]); return; }
+        let f = 0; for (const u of UPS[j] || []) { walk(u); f += F.get(u); }
+        F.set(j, f); tree.push(j);
+      };
+      let fi = 0; for (const u of ups) { walk(u); fi += F.get(u); }
+      const k = Math.max(Math.min((Q[i] - fi) / Math.max(s - fi, 1e-9), 1), 0.25);
+      for (const j of tree) if (Q[j] > F.get(j)) { Q[j] = F.get(j) + k * (Q[j] - F.get(j)); B[j] = 2; }
+    }
+  }
   function computeFlow() {
     const live = state.mode === "live";
     const m = live ? state.month : state.mode;
@@ -128,6 +167,10 @@
       }
       if (atG[i] >= 0) q = obs[atG[i]];                                   // a gauge's own stream carries its reading
       state.Q[i] = q * state.mult;
+    }
+    balance(atG);
+    for (let i = 0; i < NSEG; i++) {
+      const q0 = D.q[i][m] || D.q[i][0] || 0.01, v0 = D.v[i][m] || D.v[i][0] || 0.5;
       const r = state.Q[i] / q0;
       // ft/s; v ~ Q^0.34 at and below normal flow (hydraulic geometry); above it, the exponent fitted to 350 storm peaks (calibrate.py)
       state.V[i] = Math.min(Math.max(v0 * Math.pow(r, r <= 1 ? 0.34 : B_HIGH), 0.1), 9);
@@ -610,9 +653,10 @@
       : atGauge ? `: measured at ${gl}, ${esc(UN.q(lq))} at ${esc(fmtWhen(state.liveAt[G.id]))}.`
       : uu.length ? `. Estimated: live flow at ${uu.map((k) => A(LINK.usgs(D.gauges[k].id), "USGS " + D.gauges[k].id)).join(" and ")} upstream, plus the inflow below, scaled like the inflow measured between those gauges and ${gl} (${esc(UN.q(lq))} at ${esc(fmtWhen(state.liveAt[G.id]))}).` + ftNote("between", "E")
       : `. Estimated: no gauge upstream, so ${nrm} is scaled by today's flow ÷ ${gn > 0 ? `its ${nw(S.g[i])} ${esc(MONTHS[m - 1])} mean` : "EROM"} at ${gl} (${esc(UN.q(lq))} at ${esc(fmtWhen(state.liveAt[G.id]))}).` + ftNote("noUp", "F");
+    const balNote = state.bal[i] === 1 ? " Raised to what the streams above it carry, so flow adds up where streams meet." : state.bal[i] === 2 ? ` Scaled down with the other ungauged inflow above the next gauge downstream, so the streams there add up to its ${isLive ? "reading" : "mean"} (by at most three quarters).` : "";
     const src = [
       `<b>Discharge and speed:</b> NHDPlus monthly flow model (EROM, 1971-2000) for ${esc(MONTHS[m - 1])}${how}` +
-        `${state.mult !== 1 ? ` Then set to ${Math.round(state.mult * 100)}% on the slider.` : ""} Speed scales with flow (exponent 0.34 at or below normal flow).`,
+        `${balNote}${state.mult !== 1 ? ` Then set to ${Math.round(state.mult * 100)}% on the slider.` : ""} Speed scales with flow (exponent 0.34 at or below normal flow).`,
       `<b>Today vs. normal:</b> ` + (isLive && p50 > 0 ? `${gl} ${state.past ? `daily mean on ${esc(state.past.label)}` : "now"}, against its USGS daily median for ${esc(MONTHS[day().getMonth()].slice(0, 3))} ${day().getDate()} (${esc(UN.q(p50))}).` : "no live reading at this gauge."),
       `<b>Times:</b> length ÷ speed along NHDPlus stream lines, from the speeds above. The range in brackets is an 80% range: for each stream, it comes from the 10th to 90th percentile of model ÷ measured speed at the USGS gauge that stream is scaled from (all gauges pooled where a gauge has fewer than 30 measurements); the downhill run to the first stream uses half to double.` +
         (D.valid && D.valid.calSpeed ? ` Speeds above normal flow are calibrated to the timing of 350 storm peaks between USGS gauges (exponent ${D.valid.bHigh}, allowing flood waves to move ${D.valid.calC} times faster than the water). Checked against ${D.valid.nSpeed.toLocaleString("en-US")} USGS field measurements of water speed not used in the fit: the model's speed is a median ${D.valid.calSpeed.median} of measured, within 1.5 times for ${D.valid.calSpeed.within_1_5}% and within 2 times for ${D.valid.calSpeed.within_2}%. Flat-slope speeds on 80 Rogue main-stem segments (old dam pools, flat canyon reaches) were replaced with neighboring speeds. On the lower Rogue below Grants Pass, storm times may still run a little long.` : ""),

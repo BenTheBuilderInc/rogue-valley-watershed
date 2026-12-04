@@ -42,6 +42,8 @@ for (const key of KEYS) {
   const rndReadings = (rnd, lo = 0.1, hi = 10, m = 6) => { const r = {}; for (const g of D.gauges) r[g.id] = (g.q[m] || 1) * (lo + rnd() * (hi - lo)); return r; };
 
   // ---------- D. one property per bug in the history ----------
+  // speeds are held to 0.1 ft/s at least; V is a Float32Array, so a held speed reads 0.100000001 and must not count as free
+  const VMIN = 0.1 + 1e-6;
   // D1 (v1.7): above normal flow the speed-flow exponent is the calibrated one from calibration.json, below it 0.34
   check(`${key}: D1 calibrated speed exponent above normal flow`, () => {
     assert(D.valid && D.valid.bHigh, "data carries no calibrated exponent (valid.bHigh): speeds above normal flow use 0.34");
@@ -51,21 +53,23 @@ for (const key of KEYS) {
       setTypical(6, 1); const r0 = api.state.Q[i] / q0(i, 6); const m1 = Math.max(1.05 / r0, 1.05);
       setTypical(6, m1); const r1 = api.state.Q[i] / q0(i, 6), v1 = api.state.V[i];
       setTypical(6, m1 * 1.5); const r2 = api.state.Q[i] / q0(i, 6), v2 = api.state.V[i];
-      fc.pre(r1 > 1 && v1 > 0.1 && v2 < 9);
+      fc.pre(r1 > 1 && v1 > VMIN && v2 < 9);
       const b = Math.log(v2 / v1) / Math.log(r2 / r1); tested++;
       assert(near(b, D.valid.bHigh, 1e-4), `seg ${i}: exponent ${b.toFixed(4)} above normal flow, expected ${D.valid.bHigh}`);
       setTypical(6, 0.25); const r3 = api.state.Q[i] / q0(i, 6), v3 = api.state.V[i];
       setTypical(6, 0.5); const r4 = api.state.Q[i] / q0(i, 6), v4 = api.state.V[i];
-      if (r4 < 1 && v3 > 0.1) assert(near(Math.log(v4 / v3) / Math.log(r4 / r3), 0.34, 1e-4), `seg ${i}: exponent below normal flow is not 0.34`);
+      if (r4 < 1 && v3 > VMIN) assert(near(Math.log(v4 / v3) / Math.log(r4 / r3), 0.34, 1e-4), `seg ${i}: exponent below normal flow is not 0.34`);
     });
     setTypical(6, 1); return `bHigh ${D.valid.bHigh}, ${tested} segments`;
   });
-  // D2 (v1.7): time text never shows "60 min" or "24 h", and never goes backwards
+  // D2 (v1.7): time text never shows "60 min" or "N d 24 h", and never goes backwards. Times under 48 h are shown in hours
+  // and minutes, so "24 h 0 min" to "24 h 59 min" (86,370 to 89,969 s) is right; until 2.6.2 the test also refused those,
+  // which made it fail on about 1 page in 12 (80 draws, 3,600 of 3,456,000 s each).
   check(`${key}: D2 fmtT rounding`, () => {
     const mins = (t) => { let m; if ((m = t.match(/^(\d+) min$/))) return +m[1]; if ((m = t.match(/^(\d+) h (\d+) min$/))) return +m[1] * 60 + +m[2]; if ((m = t.match(/^(\d+) d (\d+) h$/))) return (+m[1] * 24 + +m[2]) * 60; throw new Error(`unexpected time text "${t}"`); };
     prop(fc.tuple(fc.integer({ min: 0, max: 40 * 86400 }), fc.integer({ min: 0, max: 7200 })), ([s, ds]) => {
       const a = api.fmtT(s), b = api.fmtT(s + ds);
-      assert(!/\b60 min\b|\b24 h\b/.test(a), `"${a}" for ${s} s`);
+      assert(!/\b60 min\b|\bd 24 h$/.test(a), `"${a}" for ${s} s`);
       const m = a.match(/^(\d+) h (\d+) min$/); if (m) assert(+m[2] < 60, `"${a}"`);
       const d = a.match(/^(\d+) d (\d+) h$/); if (d) assert(+d[2] < 24, `"${a}"`);
       assert(mins(b) >= mins(a), `"${a}" (${s} s) then "${b}" (${s + ds} s) goes backwards`);
@@ -161,15 +165,22 @@ for (const key of KEYS) {
     });
     setTypical(6, 1);
   });
-  // E2b one gauge's reading rises, the others stay: does any travel time rise? (reported, not required)
-  check(`${key}: E2b travel time with one gauge rising`, () => {
-    let bad = null, n = 0;
+  // E2b one stream rises: one gauge reads more, and every gauge below it (by the gauges' "ud" lists) carries the same extra
+  // cfs (the others stay). No travel time may rise. Until 2.6.2 this test held the gauges below fixed, which says the extra
+  // water was lost between the gauges; the model then rightly lowered the inflow between them (mass balance), so some
+  // times rose and the test failed by its own premise.
+  const gaugeAt = {}; D.gauges.forEach((G) => { if (G.seg >= 0) gaugeAt[G.seg] = G.id; });
+  check(`${key}: E2b travel time with one stream rising`, () => {
+    let n = 0;
     prop(fc.tuple(fc.integer({ min: 0, max: NIN - 1 }), fc.integer({ min: 0, max: D.gauges.length - 1 }), fc.double({ min: 1.1, max: 5, noNaN: true }), fc.integer({ min: 1, max: 1e9 })), ([i, g, k, seed]) => {
       const r = rndReadings(seeded(seed)); setLive(r); const t1 = api.travel(i, 0).ms.slice(-1)[0].t;
-      const r2 = { ...r }; r2[D.gauges[g].id] *= k; setLive(r2); const t2 = api.travel(i, 0).ms.slice(-1)[0].t; n++;
-      if (t2 > t1 * (1 + 1e-6) && !bad) bad = `gauge ${D.gauges[g].id} x${k.toFixed(2)}: travel from seg ${i} ${(t1 / 3600).toFixed(2)} h -> ${(t2 / 3600).toFixed(2)} h`;
+      const G = D.gauges[g], dq = r[G.id] * (k - 1), r2 = { ...r }; r2[G.id] += dq; const below = [];
+      const add = (gi) => D.gauges.forEach((H, h) => { if ((H.ud || []).includes(gi) && !below.includes(H.id)) { r2[H.id] += dq; below.push(H.id); add(h); } });   // gauges below, on or off the map
+      add(g);
+      setLive(r2); const t2 = api.travel(i, 0).ms.slice(-1)[0].t; n++;
+      assert(t2 <= t1 * (1 + 1e-6), `gauge ${G.id} +${dq.toFixed(1)} cfs (also at ${below.join(", ") || "no gauge below"}): travel from seg ${i} ${(t1 / 3600).toFixed(2)} h -> ${(t2 / 3600).toFixed(2)} h`);
     });
-    setTypical(6, 1); assert(!bad, bad); return `${n} cases, none rose`;
+    setTypical(6, 1); return `${n} cases, none rose`;
   });
   // E3 flow is non-negative everywhere, and at every confluence the flow below is at least the sum above (reported)
   check(`${key}: E3 flow non-negative`, () => {
@@ -177,18 +188,29 @@ for (const key of KEYS) {
     setLive(rndReadings(seeded(3))); for (let i = 0; i < NSEG; i++) assert(api.state.Q[i] >= 0, `seg ${i} live: Q ${api.state.Q[i]}`);
     setTypical(6, 1); return `${NSEG} segments x 4 months + live`;
   });
+  // Required wherever EROM's own monthly flows add up there (within 2%): the model's scaling must not break the sum.
+  // Where EROM's flows themselves fall short (a third of the checks on the Rogue page), the page follows EROM: forcing the
+  // sum there moved flows further from 896 measured monthly means (CHANGELOG 2.6.2), so those are counted, not failed.
+  // A confluence at a gauge whose reading is less than the gauges above it already deliver is a measured loss (August
+  // diversions): also counted, not failed.
   check(`${key}: E3b flow adds up at confluences`, () => {
-    let worst = null, n = 0, bad = 0;
+    let worst = null, n = 0, bad = 0, eShort = 0; const lost = [];
+    const gauged = (j) => gaugeAt[j] !== undefined || S.lake[j] >= 0 ? api.state.Q[j] : (upOf[j] || []).filter((u) => S.lake[u] < 0 || gaugeAt[u] !== undefined).reduce((s, u) => s + gauged(u), 0);
     for (const m of [2, 8]) {
       setTypical(m, 1);
       for (let d = 0; d < NSEG; d++) {
         const ups = (upOf[d] || []).filter((u) => S.lake[u] < 0); if (ups.length < 2 || S.lake[d] >= 0) continue; n++;
         const sum = ups.reduce((s, u) => s + api.state.Q[u], 0), below = api.state.Q[d];
-        if (below < sum * 0.98) { bad++; const r = below / sum; if (!worst || r < worst.r) worst = { r, d, m, sum, below, ups }; }
+        if (below < sum * 0.98) {
+          const e0 = (i) => D.q[i][m] || D.q[i][0] || 0.01; if (e0(d) < 0.98 * ups.reduce((s, u) => s + e0(u), 0)) { eShort++; continue; }
+          if (gaugeAt[d] !== undefined) { const f = (upOf[d] || []).reduce((s, u) => s + gauged(u), 0); if (f >= below) { lost.push(`gauge ${gaugeAt[d]} month ${m}: ${below.toFixed(1)} cfs, gauges above ${f.toFixed(1)}`); continue; } }
+          bad++; const r = below / sum; if (!worst || r < worst.r) worst = { r, d, m, sum, below, ups };
+        }
       }
     }
     setTypical(6, 1);
-    assert(bad === 0, `${bad} of ${n} confluences carry less than the streams above add up to; worst: seg ${worst.d} (${D.names[S.n[worst.d]] || "unnamed"}) month ${worst.m} carries ${worst.below.toFixed(1)} cfs below ${worst.ups.map((u) => `${u} (${D.names[S.n[u]] || "unnamed"}, ${api.state.Q[u] === undefined ? "" : ""}gauge ${D.gauges[S.g[u]].id})`).join(" + ")} = ${worst.sum.toFixed(1)} cfs`);
+    if (!bad) return `${n} confluences; ${eShort} short as in EROM${lost.length ? `; measured losses: ${lost.join("; ")}` : ""}`;
+    if (bad) assert(false, `${bad} of ${n} confluences carry less than the streams above add up to; worst: seg ${worst.d} (${D.names[S.n[worst.d]] || "unnamed"}) month ${worst.m} carries ${worst.below.toFixed(1)} cfs below ${worst.ups.map((u) => `${u} (${D.names[S.n[u]] || "unnamed"}, ${api.state.Q[u] === undefined ? "" : ""}gauge ${D.gauges[S.g[u]].id})`).join(" + ")} = ${worst.sum.toFixed(1)} cfs`);
     return `${n} confluences`;
   });
   // E4 at a gauge the estimated flow equals the reading
