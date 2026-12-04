@@ -6,7 +6,7 @@ python make_archive.py"""
 import zipfile, datetime, json, hashlib
 from common import ROOT, DATA, SHEDS
 
-VERSION = "2.6.2"
+VERSION = "2.6.3"
 SMALL = ["conditions.json", "floods.json", "climate.json", "validation.json", "calibration.json", "timing.json", "nwps.json",
          "feed_status.json", "boating.json", "normals.json", "flow_test.json", "owrd_gauges.json", "streamstats_check.json", "peaks_historic.json", "accuracy_log.csv"] + [f"rights_{k}.json" for k in SHEDS] + [f"ref_{n}.json" for n in ("norwest", "streamcat", "gauge_stats", "intakes", "glossary")]
 

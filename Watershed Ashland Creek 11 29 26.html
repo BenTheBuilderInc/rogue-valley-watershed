@@ -1543,12 +1543,12 @@ const US = D.usets || [[]];
 const atG = new Int16Array(NSEG).fill(-1); D.gauges.forEach((G, g) => { if (has[g] && G.seg >= 0) atG[G.seg] = g; });
 for (let i = 0; i < NSEG; i++) {
 const q0 = D.q[i][m] || D.q[i][0] || 0.01, v0 = D.v[i][m] || D.v[i][0] || 0.5;
-const u = US[(S.u && S.u[i]) || 0].filter((k) => has[k]); const d = S.g[i];
+const u = US[(S.u && S.u[i]) || 0].filter((k) => has[k] || !live); const d = S.g[i];
 const lb = LB ? LB[i * 13 + m] : NaN;
 let q = lb === lb ? q0 * Math.exp(lb) * anom[d] : q0 * ratios[d];
 if (u.length) {
 const eU = u.reduce((s, k) => s + gq(k), 0), oU = u.reduce((s, k) => s + obs[k], 0);
-q = Math.max(oU + rInc[d] * Math.max(q0 - eU, 0), 0.01 * q0);
+q = Math.max(oU + (u.includes(d) ? anom[d] : rInc[d]) * Math.max(q0 - eU, 0), 0.01 * q0);
 }
 if (atG[i] >= 0) q = obs[atG[i]];                                   // a gauge's own stream carries its reading
 state.Q[i] = q * state.mult;
@@ -3233,7 +3233,7 @@ W.flyTo(uv); W.dropLeaf(uv[0], uv[1], m.matchedAddress);
 }).catch(() => { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; });
 }, 50);
 });
-const VERSION = "2.6.2, 12 4 26";
+const VERSION = "2.6.3, 12 4 26";
 $("version").textContent = `Version ${VERSION}.`;
 })();
 </script>

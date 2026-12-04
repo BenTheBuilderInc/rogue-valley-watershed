@@ -1,5 +1,5 @@
 # Builds the website from this repository and publishes it with GitHub Pages on every push to main.
-# build_site.py uses the Python standard library only.
+# build_site.py uses the Python standard library only. Actions on their current major versions (checked 12 4 26), all on Node 24.
 name: Pages
 
 on:
@@ -20,11 +20,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the site
         run: python3 .github/scripts/build_site.py --src . --out site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
@@ -35,4 +35,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

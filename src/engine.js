@@ -106,6 +106,13 @@
   // flows into it (a lake or reservoir counts only where a gauge measures its release); a gauge's own stream keeps its
   // reading. Where EROM's flows themselves fall short (Little Butte Creek below the forks: 105 + 77 cfs above, 25.8 below,
   // February), the page follows EROM: adding up there moved flows further from 896 measured monthly means.
+  // v2.6.3: below the last gauge (the lower Rogue below Agness, where S.g falls back to the Agness gauge, which is then
+  // upstream), the inflow below the gauge is EROM's own, times the gauge's reading ÷ its normal (1 in a typical month).
+  // Until 2.6.2 it took the gauge's local-inflow ratio, which is measured/EROM for the inflow between the gauges above
+  // and this one: 7.2 at Agness in February (3,535 cfs measured, 490 EROM, because EROM's Agness segment is not gauge-
+  // adjusted: 6,720 cfs, the next segment 10,200), so the lower Rogue showed 69,000 to 76,000 cfs against about 16,000.
+  // In a typical month a gauge with no 1991-2020 normal (Illinois River near Agness) now counts with its EROM flow
+  // instead of being left out, so the river below it is not scaled again by another gauge's ratio.
   const GSEG = new Set(D.gauges.map((G) => G.seg));                     // a gauge on a lake segment measures the release
   const UPS = []; for (let i = 0; i < NSEG; i++) { const d = S.dn[i]; if (d >= 0 && (S.lake[i] < 0 || GSEG.has(i))) (UPS[d] = UPS[d] || []).push(i); }
   const ORD = (() => {                                                    // segments ordered upstream first
@@ -158,12 +165,12 @@
     const atG = new Int16Array(NSEG).fill(-1); D.gauges.forEach((G, g) => { if (has[g] && G.seg >= 0) atG[G.seg] = g; });
     for (let i = 0; i < NSEG; i++) {
       const q0 = D.q[i][m] || D.q[i][0] || 0.01, v0 = D.v[i][m] || D.v[i][0] || 0.5;
-      const u = US[(S.u && S.u[i]) || 0].filter((k) => has[k]); const d = S.g[i];
+      const u = US[(S.u && S.u[i]) || 0].filter((k) => has[k] || !live); const d = S.g[i];
       const lb = LB ? LB[i * 13 + m] : NaN;
       let q = lb === lb ? q0 * Math.exp(lb) * anom[d] : q0 * ratios[d];
       if (u.length) {
         const eU = u.reduce((s, k) => s + gq(k), 0), oU = u.reduce((s, k) => s + obs[k], 0);
-        q = Math.max(oU + rInc[d] * Math.max(q0 - eU, 0), 0.01 * q0);
+        q = Math.max(oU + (u.includes(d) ? anom[d] : rInc[d]) * Math.max(q0 - eU, 0), 0.01 * q0);
       }
       if (atG[i] >= 0) q = obs[atG[i]];                                   // a gauge's own stream carries its reading
       state.Q[i] = q * state.mult;
