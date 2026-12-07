@@ -87,7 +87,7 @@
   nav a:hover { border-color: #5a6b78; }
   nav a[aria-current="page"] { background: #f4a51c; color: #111; border-color: #f4a51c; font-weight: 600; }
   form { display: flex; gap: .4rem; margin: 0; }
-  label.vh, .vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  label.vh, .vh, .fold h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   input[type="search"] { flex: 1; min-inline-size: 0; font: inherit; font-size: 1rem; color: var(--text); background: #0f161d; border: 1px solid #3c4c59; border-radius: .4rem; padding: .55rem .6rem; min-block-size: 2.75rem; }
   button, select { font: inherit; font-size: .95rem; color: var(--text); background: #1b2731; border: 1px solid #3c4c59; border-radius: .4rem; padding: .45rem .7rem; min-block-size: 2.75rem; cursor: pointer; }
   button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
@@ -120,6 +120,10 @@
   #profile { display: block; inline-size: 100%; block-size: 6.5rem; }
   footer { font-size: .8rem; color: var(--muted); }
   footer a { color: #bfe3ff; }
+  /* v2.7.0 address fold: after an address, Drop leaf, Use my location or a map drag the search card folds to a one-line pill; leaf messages stay; the address card (play.js) shows again with the pill */
+  #pill { display: none; flex: 1; min-inline-size: 0; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2rem; }
+  .fold #pill { display: block; } .fold #arealine, .fold #nav, .fold #searchform, .fold #results, .fold #searchmsg, .fold #searchbox > .row, .fold #searchbox p:empty, .fold #addrcard { display: none; }
+  .fold #searchbox:not(:has(#leafstatus:not(:empty), #leafclock:not(:empty))) { display: none; } .fold #leafstatus { margin: 0; }
   @media (max-width: 40em) {
     header.top { inset: .4rem .4rem auto .4rem; }
     .box { padding: .55rem .6rem; }
@@ -150,12 +154,12 @@
     <div id="labels" aria-hidden="true"></div>
     <header class="top">
       <div class="box">
-        <div class="titlerow"><h1>{{NAME}} watershed</h1><button type="button" id="paneltoggle" aria-expanded="false" aria-controls="panel">Settings</button></div>
+        <div class="titlerow"><h1>{{NAME}} watershed</h1><button type="button" id="pill" aria-expanded="true" aria-controls="searchbox"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-.1rem"><path fill="currentColor" d="M2 11.5V14h2.5l7.4-7.4-2.5-2.5zM13.7 4.8a.8.8 0 000-1.1l-1.4-1.4a.8.8 0 00-1.1 0L10 3.5 12.5 6z"/></svg> <span class="vh">Change address or watershed: </span><span></span></button><button type="button" id="paneltoggle" aria-expanded="false" aria-controls="panel">Settings</button></div>
         <p class="meta" id="arealine"></p>
         <p id="alertbar" role="alert" hidden></p>
         <nav id="nav" aria-label="Watersheds"></nav>
       </div>
-      <div class="box">
+      <div class="box" id="searchbox">
         <form id="searchform" role="search">
           <label class="vh" for="q">Address, street, town or stream</label>
           <input id="q" type="search" autocomplete="off" placeholder="Your address, e.g. 20 E Main St">
@@ -303,5 +307,16 @@
 <script>window.SHEDS_NAV = {{NAV}}; window.SHED = {{DATA}};</script>
 <script>{{ENGINE}}</script>
 <script>{{EXTRAS}}</script>
+<script>(() => {   // v2.7.0 address fold (works without play.js)
+  const $ = (i) => document.getElementById(i), h = document.querySelector("header.top"), q = $("q"), p = $("pill"), c = $("map"), W = window.__shed;
+  const fold = (t) => { const a = $("searchbox").contains(document.activeElement); q.blur(); p.lastChild.textContent = t || q.value.trim() || "Search an address";
+    h.classList.add("fold"); p.setAttribute("aria-expanded", "false"); if (a) p.focus({ preventScroll: true }); };
+  p.addEventListener("click", () => { h.classList.remove("fold"); p.setAttribute("aria-expanded", "true"); q.focus(); });
+  if (W && W.HOOKS && W.HOOKS.drop) W.HOOKS.drop.push((u, v, lon, lat, l) => { if (l) fold(l); });   // search hit, pick, location
+  let d = 0;
+  c.addEventListener("pointerdown", (e) => { d = [e.clientX, e.clientY]; }); addEventListener("pointerup", () => { d = 0; });
+  c.addEventListener("pointermove", (e) => { if (d && !h.classList.contains("fold") && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 8) { d = 0; fold(); } });
+})();</script>
+<script src="play.js" defer></script>
 </body>
 </html>

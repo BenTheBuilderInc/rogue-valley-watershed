@@ -14,6 +14,7 @@ target = ROOT if which == "." else os.path.join(SCRATCH, which.replace("/", os.s
 examples = os.environ.get("PROP_EXAMPLES", "80")
 runs = [
     ("engine (engine.js, fast-check)", ["node", os.path.join(HERE, "js", "test_engine_props.mjs"), target], os.path.join(HERE, "js")),
+    ("play (play.js flythrough and links, fast-check)", ["node", os.path.join(HERE, "js", "test_play.mjs"), target], os.path.join(HERE, "js")),
     ("build (build_data.py and data, hypothesis)", [sys.executable, "-I", os.path.join(HERE, "test_build_props.py"), target], HERE),
 ]
 out = {"target": which, "suites": []}

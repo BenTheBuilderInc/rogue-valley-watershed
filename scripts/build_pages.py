@@ -18,7 +18,7 @@ PAGES = {
 SHORT = {"ashland": "Ashland", "wagner": "Wagner", "bear": "Bear", "rogue": "Rogue", "applegate": "Applegate", "illinois": "Illinois", "littlebutte": "Little Butte", "evans": "Evans"}
 NEW_1130 = {"Applegate River", "Illinois River", "Little Butte Creek", "Evans Creek"}     # pages first made 11 30 26
 fname = lambda name: f"Watershed {name} {'11 30 26' if name in NEW_1130 else DATE}.html"
-VERSION = "2.6.4, 12 4 26"           # also in src/extras.js, make_archive.py and CITATION.cff
+VERSION = "2.7.0, 12 7 26"           # also in src/extras.js, make_archive.py and CITATION.cff
 METHODS_NAME = "Watershed methods 11 30 26.html"
 GUIDES_NAME, GUIDES_ES_NAME = "Watershed guides 11 30 26.html", "Watershed guides Spanish 11 30 26.html"
 REF_NAME = "Watershed reference 12 1 26.html"     # build_reference.py
@@ -63,8 +63,41 @@ def main():
         out = ROOT / fname(name)
         out.write_text(html, encoding="utf-8")
         print(f"wrote {out.name} {out.stat().st_size/1e6:.2f} MB")
+    # v2.7: play.js (flythrough, shareable links and later add-ons) is a side file next to the pages, loaded with
+    # <script src="play.js" defer>; a page opened without it works as before, with those features hidden
+    if (SRC / "play.js").exists():
+        (ROOT / "play.js").write_text(slim((SRC / "play.js").read_text(encoding="utf-8")), encoding="utf-8")
+        print(f"wrote play.js {(ROOT / 'play.js').stat().st_size/1e3:.1f} KB")
+    copy_buildings()
     import build_reference             # the shared reference page (v2.1)
     build_reference.main()
+
+def copy_buildings():
+    """v2.7 buildings: build/buildings/<key>/ (fetch_buildings.py tiles) -> buildings/<key>/ next to the pages, read by
+    play.js on demand. Copies only new or changed files (by size and time), so a re-run copies nothing. Never deletes:
+    a changed file's old copy, and a file in buildings/ that build/buildings no longer has (stale), are moved to
+    Old/Replaced <M D YY> buildings/ (same relative path). Touches nothing outside buildings/ and that Old folder.
+    Pages work without it."""
+    import shutil, datetime
+    src, dst = BUILD / "buildings", ROOT / "buildings"
+    if not src.exists(): return
+    d = datetime.date.today(); old = ROOT / "Old" / f"Replaced {d.month} {d.day} {d.year % 100} buildings"
+    def retire(p):
+        to = old / p.relative_to(dst); to.parent.mkdir(parents=True, exist_ok=True)
+        if to.exists(): to = to.with_name(f"{to.stem} {datetime.datetime.now():%H%M%S}{to.suffix}")
+        shutil.move(str(p), str(to))
+    n = b = moved = 0; want = set()
+    for f in src.rglob("*.json"):
+        rel = f.relative_to(src); want.add(rel); out = dst / rel
+        st = f.stat()
+        if out.exists() and out.stat().st_size == st.st_size and out.stat().st_mtime >= st.st_mtime: continue
+        if out.exists(): retire(out); moved += 1
+        out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, out); n += 1; b += st.st_size
+    if dst.exists():
+        for p in list(dst.rglob("*")):
+            if p.is_file() and p.relative_to(dst) not in want: retire(p); moved += 1
+    tot = sum(1 for _ in dst.rglob("*.json")) if dst.exists() else 0
+    print(f"buildings: copied {n} files ({b/1e6:.1f} MB), moved {moved} old/stale to Old/; buildings/ holds {tot} files ({len(want)} in build/buildings)")
 
 if __name__ == "__main__":
     main()

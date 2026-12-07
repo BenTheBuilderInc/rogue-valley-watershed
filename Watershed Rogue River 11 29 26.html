@@ -87,7 +87,7 @@
   nav a:hover { border-color: #5a6b78; }
   nav a[aria-current="page"] { background: #f4a51c; color: #111; border-color: #f4a51c; font-weight: 600; }
   form { display: flex; gap: .4rem; margin: 0; }
-  label.vh, .vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  label.vh, .vh, .fold h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   input[type="search"] { flex: 1; min-inline-size: 0; font: inherit; font-size: 1rem; color: var(--text); background: #0f161d; border: 1px solid #3c4c59; border-radius: .4rem; padding: .55rem .6rem; min-block-size: 2.75rem; }
   button, select { font: inherit; font-size: .95rem; color: var(--text); background: #1b2731; border: 1px solid #3c4c59; border-radius: .4rem; padding: .45rem .7rem; min-block-size: 2.75rem; cursor: pointer; }
   button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
@@ -120,6 +120,10 @@
   #profile { display: block; inline-size: 100%; block-size: 6.5rem; }
   footer { font-size: .8rem; color: var(--muted); }
   footer a { color: #bfe3ff; }
+  /* v2.7.0 address fold: after an address, Drop leaf, Use my location or a map drag the search card folds to a one-line pill; leaf messages stay; the address card (play.js) shows again with the pill */
+  #pill { display: none; flex: 1; min-inline-size: 0; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2rem; }
+  .fold #pill { display: block; } .fold #arealine, .fold #nav, .fold #searchform, .fold #results, .fold #searchmsg, .fold #searchbox > .row, .fold #searchbox p:empty, .fold #addrcard { display: none; }
+  .fold #searchbox:not(:has(#leafstatus:not(:empty), #leafclock:not(:empty))) { display: none; } .fold #leafstatus { margin: 0; }
   @media (max-width: 40em) {
     header.top { inset: .4rem .4rem auto .4rem; }
     .box { padding: .55rem .6rem; }
@@ -150,12 +154,12 @@
     <div id="labels" aria-hidden="true"></div>
     <header class="top">
       <div class="box">
-        <div class="titlerow"><h1>Rogue River watershed</h1><button type="button" id="paneltoggle" aria-expanded="false" aria-controls="panel">Settings</button></div>
+        <div class="titlerow"><h1>Rogue River watershed</h1><button type="button" id="pill" aria-expanded="true" aria-controls="searchbox"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-.1rem"><path fill="currentColor" d="M2 11.5V14h2.5l7.4-7.4-2.5-2.5zM13.7 4.8a.8.8 0 000-1.1l-1.4-1.4a.8.8 0 00-1.1 0L10 3.5 12.5 6z"/></svg> <span class="vh">Change address or watershed: </span><span></span></button><button type="button" id="paneltoggle" aria-expanded="false" aria-controls="panel">Settings</button></div>
         <p class="meta" id="arealine"></p>
         <p id="alertbar" role="alert" hidden></p>
         <nav id="nav" aria-label="Watersheds"></nav>
       </div>
-      <div class="box">
+      <div class="box" id="searchbox">
         <form id="searchform" role="search">
           <label class="vh" for="q">Address, street, town or stream</label>
           <input id="q" type="search" autocomplete="off" placeholder="Your address, e.g. 20 E Main St">
@@ -1438,7 +1442,7 @@ live: {}, liveAt: {}, liveTime: null, liveOk: false, Q: new Float32Array(NSEG), 
 leaf: null, hoverSeg: -1, labels: true, contours: true, cities: true, roads: true, canals: true, swarm: true, fires: false, snow: true, res: true, rain: "off",
 };
 const OVL = [];                     // image overlays added by extras.js: {img, on, alpha}
-const HOOKS = { drop: [], card: [] };
+const HOOKS = { drop: [], card: [], frame: [], flow: [], tap: [] };
 const CONT = (() => {
 const C = D.contours; if (!C) return [];
 const bin = atob(C.b64); let p = 0, x = 0, y = 0;
@@ -1558,6 +1562,7 @@ if (atG[i] >= 0) q = obs[atG[i]];                                   // a gauge's
 state.Q[i] = q * state.mult;
 }
 balance(atG);
+for (const f of HOOKS.flow) try { f(state.Q); } catch (e) { /* an add-on must not stop the flows */ }
 for (let i = 0; i < NSEG; i++) {
 const q0 = D.q[i][m] || D.q[i][0] || 0.01, v0 = D.v[i][m] || D.v[i][0] || 0.5;
 const r = state.Q[i] / q0;
@@ -2208,7 +2213,10 @@ let down = null;
 canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 canvas.addEventListener("pointerup", (e) => {
 if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
-if (moved < 8 && dt < 500) { const uv = pickUV(e); if (uv) dropLeaf(uv[0], uv[1]); }
+if (moved < 8 && dt < 500) {
+for (const f of HOOKS.tap) { let took = false; try { took = f(e) === true; } catch (x) { /* an add-on must not stop the drop */ } if (took) return; }
+const uv = pickUV(e); if (uv) dropLeaf(uv[0], uv[1]);
+}
 });
 let hoverT = 0;
 canvas.addEventListener("pointermove", (e) => {
@@ -2493,14 +2501,16 @@ const dt = Math.min((t - last) / 1000, 0.1); last = t;
 const sim = dt * SPEEDS[state.speedIdx].s;
 if (!reduce || state.leaf) stepParticles(reduce ? 0 : sim, dt);
 stepLeaf(sim, dt); stepGhosts(sim);
-controls.update(); placeLabels();
+controls.update();
+for (const f of HOOKS.frame) try { f(dt); } catch (e) { /* an add-on must not stop the map */ }
+placeLabels();
 renderer.render(scene, camera);
 if (t - profT > 120) { drawProfile(); profT = t; }
 requestAnimationFrame(frame);
 }
 baseImg.onload = () => { computeFlow(); drawTexture(); resize(); updateSourceLine(); requestAnimationFrame(frame); loadLive(); loadConditions(); };
 baseImg.src = "data:image/jpeg;base64," + D.tex;
-window.__shed = { D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
+window.__shed = { camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
 UN, esc, A, LINK, fmtWhen, fmtDay, fmtT, travel, ovSec, MONTHS, doy, gaugeRatio,
 usgsItems, usgsLatest, usgsIds,
 snap: () => { renderer.render(scene, camera); return canvas.toDataURL("image/jpeg", 0.85); }, get US() { return US; }, refresh, showCard, pointOnSeg, segPts, XY, kmPerU, kmPerV, condVals, CND };
@@ -2803,6 +2813,7 @@ i = S.dn[i];
 }
 return { hits };
 }
+W.spillCalc = spillCalc;   // v2.7: play.js checks its spill plume against this
 function spillRender() {
 const kg = parseFloat(($("spillkg") || {}).value); if (!(kg > 0)) return;
 const r = spillCalc(kg); if (!r) return;
@@ -3237,9 +3248,20 @@ W.flyTo(uv); W.dropLeaf(uv[0], uv[1], m.matchedAddress);
 }).catch(() => { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; });
 }, 50);
 });
-const VERSION = "2.6.4, 12 4 26";
+const VERSION = "2.7.0, 12 7 26";
 $("version").textContent = `Version ${VERSION}.`;
 })();
 </script>
+<script>(() => {   // v2.7.0 address fold (works without play.js)
+  const $ = (i) => document.getElementById(i), h = document.querySelector("header.top"), q = $("q"), p = $("pill"), c = $("map"), W = window.__shed;
+  const fold = (t) => { const a = $("searchbox").contains(document.activeElement); q.blur(); p.lastChild.textContent = t || q.value.trim() || "Search an address";
+    h.classList.add("fold"); p.setAttribute("aria-expanded", "false"); if (a) p.focus({ preventScroll: true }); };
+  p.addEventListener("click", () => { h.classList.remove("fold"); p.setAttribute("aria-expanded", "true"); q.focus(); });
+  if (W && W.HOOKS && W.HOOKS.drop) W.HOOKS.drop.push((u, v, lon, lat, l) => { if (l) fold(l); });   // search hit, pick, location
+  let d = 0;
+  c.addEventListener("pointerdown", (e) => { d = [e.clientX, e.clientY]; }); addEventListener("pointerup", () => { d = 0; });
+  c.addEventListener("pointermove", (e) => { if (d && !h.classList.contains("fold") && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 8) { d = 0; fold(); } });
+})();</script>
+<script src="play.js" defer></script>
 </body>
 </html>

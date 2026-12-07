@@ -325,6 +325,7 @@
     }
     return { hits };
   }
+  W.spillCalc = spillCalc;   // v2.7: play.js checks its spill plume against this
   function spillRender() {
     const kg = parseFloat(($("spillkg") || {}).value); if (!(kg > 0)) return;
     const r = spillCalc(kg); if (!r) return;
@@ -809,6 +810,6 @@
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.6.4, 12 4 26";
+  const VERSION = "2.7.0, 12 7 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();

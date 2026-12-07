@@ -6,7 +6,7 @@ python make_archive.py"""
 import zipfile, datetime, json, hashlib
 from common import ROOT, DATA, SHEDS
 
-VERSION = "2.6.4"
+VERSION = "2.7.0"
 SMALL = ["conditions.json", "floods.json", "climate.json", "validation.json", "calibration.json", "timing.json", "nwps.json",
          "feed_status.json", "boating.json", "normals.json", "flow_test.json", "owrd_gauges.json", "streamstats_check.json", "peaks_historic.json", "accuracy_log.csv"] + [f"rights_{k}.json" for k in SHEDS] + [f"ref_{n}.json" for n in ("norwest", "streamcat", "gauge_stats", "intakes", "glossary")]
 
@@ -17,6 +17,8 @@ if __name__ == "__main__":
     files = sorted(ROOT.glob("Watershed *.html")) + [ROOT / "README Watershed Animation 11 29 26.md", ROOT / "CHANGELOG Watershed.md", ROOT / "CITATION.cff"]
     files += sorted((ROOT / "src").glob("*")) + sorted((ROOT / "scripts").glob("*.py")) + sorted((ROOT / "scripts").glob("*.ps1"))
     files += sorted((ROOT / "build").glob("data_*.json")) + [DATA / f for f in SMALL if (DATA / f).exists()]
+    # v2.7: the side files the pages load next to them: play.js (flythrough, Explore, buildings) and the building tiles
+    files += [ROOT / "play.js"] + sorted((ROOT / "buildings").glob("*/*.json"))
     manifest = []
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:

@@ -30,7 +30,10 @@
     leaf: null, hoverSeg: -1, labels: true, contours: true, cities: true, roads: true, canals: true, swarm: true, fires: false, snow: true, res: true, rain: "off",
   };
   const OVL = [];                     // image overlays added by extras.js: {img, on, alpha}
-  const HOOKS = { drop: [], card: [] };
+  // v2.7: frame hooks run every frame after the map controls, before labels and render (play.js flythrough camera);
+  // flow hooks run in computeFlow after the flows add up, before speeds: f(Q) may change Q (play.js "what if");
+  // tap hooks run on a map tap before the leaf drop: f(ev) returning true takes the tap (play.js buildings card)
+  const HOOKS = { drop: [], card: [], frame: [], flow: [], tap: [] };
   // contour lines: delta + zigzag varint packed uv (0..65535), one array per line
   const CONT = (() => {
     const C = D.contours; if (!C) return [];
@@ -183,6 +186,7 @@
       state.Q[i] = q * state.mult;
     }
     balance(atG);
+    for (const f of HOOKS.flow) try { f(state.Q); } catch (e) { /* an add-on must not stop the flows */ }
     for (let i = 0; i < NSEG; i++) {
       const q0 = D.q[i][m] || D.q[i][0] || 0.01, v0 = D.v[i][m] || D.v[i][0] || 0.5;
       const r = state.Q[i] / q0;
@@ -885,7 +889,10 @@
   canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener("pointerup", (e) => {
     if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
-    if (moved < 8 && dt < 500) { const uv = pickUV(e); if (uv) dropLeaf(uv[0], uv[1]); }
+    if (moved < 8 && dt < 500) {
+      for (const f of HOOKS.tap) { let took = false; try { took = f(e) === true; } catch (x) { /* an add-on must not stop the drop */ } if (took) return; }
+      const uv = pickUV(e); if (uv) dropLeaf(uv[0], uv[1]);
+    }
   });
   let hoverT = 0;
   canvas.addEventListener("pointermove", (e) => {
@@ -1189,15 +1196,18 @@
     const sim = dt * SPEEDS[state.speedIdx].s;
     if (!reduce || state.leaf) stepParticles(reduce ? 0 : sim, dt);
     stepLeaf(sim, dt); stepGhosts(sim);
-    controls.update(); placeLabels();
+    controls.update();
+    for (const f of HOOKS.frame) try { f(dt); } catch (e) { /* an add-on must not stop the map */ }
+    placeLabels();
     renderer.render(scene, camera);
     if (t - profT > 120) { drawProfile(); profT = t; }
     requestAnimationFrame(frame);
   }
   baseImg.onload = () => { computeFlow(); drawTexture(); resize(); updateSourceLine(); requestAnimationFrame(frame); loadLive(); loadConditions(); };
   baseImg.src = "data:image/jpeg;base64," + D.tex;
-  // shared with extras.js (and handy for testing)
-  window.__shed = { D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
+  // shared with extras.js and play.js (and handy for testing). v2.7 adds for play.js: camera, controls, scene, renderer,
+  // leafSprite (the moving leaf), leafPoints() (the leaf's route with distance and time) and HOOKS.frame
+  window.__shed = { camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
     UN, esc, A, LINK, fmtWhen, fmtDay, fmtT, travel, ovSec, MONTHS, doy, gaugeRatio,
     usgsItems, usgsLatest, usgsIds,
     snap: () => { renderer.render(scene, camera); return canvas.toDataURL("image/jpeg", 0.85); }, get US() { return US; }, refresh, showCard, pointOnSeg, segPts, XY, kmPerU, kmPerV, condVals, CND };

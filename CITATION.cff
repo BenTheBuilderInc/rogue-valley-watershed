@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use these watershed pages, their code or their processed data, please cite them as below, and also cite the underlying data sources listed on the methods page and in THIRD_PARTY_NOTICES.md."
 title: "Rogue Valley watershed leaf simulator"
-version: "2.6.4"
-date-released: "2026-12-04"
+version: "2.7.0"
+date-released: "2026-12-07"
 type: software
 authors:
   - name: "Ben The Builder Inc"
@@ -47,6 +47,12 @@ keywords:
   - Oregon
   - three.js
 references:
+  - type: data
+    title: "USA Structures"
+    authors:
+      - name: "Federal Emergency Management Agency (FEMA) Geospatial Response Office and Oak Ridge National Laboratory (ORNL)"
+    license: CC-BY-4.0
+    notes: "Building footprints, pulled 2026-12-04; simplified and quantized, heights estimated from use and size"
   - type: data
     title: "NHDPlus Version 2"
     authors:
