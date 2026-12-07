@@ -1,0 +1,81 @@
+/* shell.css, v2.8 (12 7 26): layouts for shell.js. Every rule needs html[data-lay], html[data-mode] or an element shell.js
+   adds, and only shell.js sets those, so this file alone changes nothing (the page stays as 2.7.0).
+   data-lay: sheet = phone and upright tablet (full map, bottom sheet, dock at the bottom); side = tablet on its side (side
+   panel over the map that folds away); fixed = desktop (fixed side panel beside the map, detail panel on the right). */
+html[data-lay] { --shw: clamp(18rem, 28vw, 24rem); --shdock: 3.5rem; }
+#shdock, #shtip, #shgrip, #shsci, #shnote { display: none; }
+.shhead { display: contents; }   /* the card's header row (grip on a sheet + X): a row once shell.js has set data-lay */
+html[data-lay] .shhead { display: flex; align-items: center; justify-content: flex-end; position: sticky; inset-block-start: -.6rem; z-index: 2; margin: -.6rem -.6rem .3rem; padding: .3rem .4rem; background: #121a22; border-block-end: 1px solid var(--line); }
+html[data-lay] header.top > #cardwrap { padding: .6rem; }   /* one padding in every layout, so the header row can reach the edges */
+html[data-lay] .shhead > #cardclose { position: static; float: none; margin: 0; min-block-size: 2.4rem; flex: none; }
+/* the view switch is the one way into Play once the shell is there: a press on Play reopens its panel, so play.js's Play
+   button in the top row would only repeat it */
+html[data-lay] #gbtn { display: none !important; }
+html[data-lay] #shdock { display: flex; align-items: center; gap: .35rem; padding: .35rem .5rem; background: #0e141b; border-block-start: 1px solid var(--line); z-index: 5; position: fixed; inset: auto 0 0 0; block-size: var(--shdock); }
+html[data-lay] #shdock .shmodes { display: flex; flex: 1; gap: .25rem; min-inline-size: 0; }
+html[data-lay] #shdock .shmodes button { flex: 1; min-inline-size: 0; padding-inline: .3rem; border-radius: 2rem; }
+html[data-lay] #shdock .shmodes button[hidden] { display: none; }
+html[data-lay] #shhelpbtn { min-inline-size: 2.75rem; border-radius: 2rem; font-weight: 700; }
+html[data-lay] #shfold { display: none; white-space: nowrap; }
+html[data-lay] #shhelp kbd { font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: .3rem; padding: 0 .4rem; background: #1b2731; }
+html[data-lay] #shhelp dl.facts div { flex-direction: row; }
+html[data-mode="standard"] #shnote { display: block; margin: .4rem 0 0; color: #ffd9a0; }
+html[data-mode="science"] #shsci { display: block; margin-block-start: .6rem; padding-block-start: .5rem; border-block-start: 1px solid var(--line); }
+#shsci h2 { font-size: 1.05rem; margin: 0 0 .2rem; }
+#shsci .shtab { overflow-x: auto; margin-block: .3rem; }
+#shsci table { border-collapse: collapse; inline-size: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+#shsci th, #shsci td { text-align: start; vertical-align: top; padding: .25rem .3rem; border-block-end: 1px solid var(--line); }
+#shsci thead th { color: var(--muted); font-weight: 600; }
+#shsci .shtab td { white-space: nowrap; }
+#shsci tbody th { font-weight: 600; }
+#shsci .shacc { margin: .2rem 0; padding-inline-start: 1.1rem; font-size: .9rem; } #shsci .shacc li { margin-block: .2rem; }
+#shsci a { color: #bfe3ff; }
+/* Science: the stream card's "Sources and dates" stays open; with no card, the sheet or panel still shows the Science part */
+html[data-mode="science"] #cardwrap[hidden] { display: block; }
+html[data-mode="science"] #cardwrap[hidden] > :not(.shhead):not(#shsci), html[data-mode="science"] #cardwrap[hidden] #cardclose { display: none; }
+html[data-mode="science"] #cardwrap[hidden] > #shsci { margin: 0; padding: 0; border: 0; }
+/* hover readout (desktop, mouse) */
+html[data-shell="desktop"] #shtip:not([hidden]) { display: block; position: absolute; z-index: 7; pointer-events: none; max-inline-size: 18rem; background: rgba(8,12,17,.94); border: 1px solid var(--line); border-radius: .4rem; padding: .3rem .5rem; font-size: .85rem; line-height: 1.3; }
+
+/* ---------- sheet: phone and upright tablet ---------- */
+html[data-lay="sheet"] #app { inset-block-end: var(--shdock); }
+html[data-lay="sheet"] header.top { inset: .4rem .4rem auto .4rem; inline-size: auto; max-inline-size: 34rem; gap: .35rem; }
+html[data-lay="sheet"] header.top > #cardwrap { position: fixed; inset: auto 0 var(--shdock) 0; inline-size: auto; max-block-size: none; padding-block-start: 0; border-radius: .9rem .9rem 0 0; border-inline: 0; border-block-end: 0; z-index: 5; box-shadow: 0 -.4rem 1.2rem rgba(0,0,0,.45); overflow: auto; overscroll-behavior: contain; transition: block-size .18s ease-out; }
+html[data-lay="sheet"] header.top > #cardwrap::before { content: none; }
+html[data-lay="sheet"] #cardwrap[data-snap="peek"] { block-size: min(6.5rem, 30vh); overflow: hidden; }
+html[data-lay="sheet"] #cardwrap[data-snap="half"] { block-size: 36vh; }
+html[data-lay="sheet"] #cardwrap[data-snap="full"] { block-size: 86vh; block-size: calc(100dvh - var(--shdock) - 4rem); }
+/* header row of the sheet: the grip and the X share one sticky, opaque row, so card content never runs under the X */
+html[data-lay="sheet"] .shhead { inset-block-start: 0; margin: 0 -.6rem .3rem; padding: 0 .4rem 0 3.2rem; min-block-size: 2.75rem; border-radius: .9rem .9rem 0 0; }
+html[data-lay="sheet"] #shgrip { display: flex; flex: 1; justify-content: center; align-items: center; align-self: stretch; min-block-size: 2.75rem; padding: 0; border: 0; background: transparent; touch-action: none; cursor: ns-resize; }
+html[data-lay="sheet"] #shgrip::before { content: ""; inline-size: 2.75rem; block-size: .35rem; border-radius: .2rem; background: #6b7d8c; }
+/* one sheet at a time: Settings, Explore, Play, a gauge chart, a tour or a building card take the card's place above the
+   view switch; closing it brings the card back as it was */
+html[data-lay="sheet"] #panel, html[data-lay="sheet"] #xpanel, html[data-lay="sheet"] #gpanel { position: fixed; inset: auto 0 var(--shdock) 0; inline-size: auto; max-block-size: min(70vh, calc(100dvh - var(--shdock) - 5rem)); border-radius: .9rem .9rem 0 0; z-index: 6; box-shadow: 0 -.4rem 1.2rem rgba(0,0,0,.45); }
+html[data-lay="sheet"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gpanel:not([hidden]), #gchart:not([hidden]), #tourbox:not([hidden]), #bldcard:not([hidden])) header.top > #cardwrap { display: none !important; }
+
+html[data-lay="sheet"] #gchart, html[data-lay="sheet"] #tourbox { position: fixed; inset: auto 0 var(--shdock) 0; translate: none; inline-size: auto; max-block-size: 60vh; border-radius: .9rem .9rem 0 0; z-index: 6; }
+/* the race and plume read-outs would sit under the sheet: on a sheet layout they go just under the folded top card */
+html[data-lay="sheet"] #racehud, html[data-lay="sheet"] #plumehud { position: fixed; inset: calc(var(--shtopS, 9rem) + .3rem) .4rem auto .4rem; inline-size: auto; max-block-size: 28vh; overflow: auto; z-index: 4; }
+html[data-lay="sheet"] #bldcard { position: fixed; inset: auto 0 var(--shdock) 0; inline-size: auto; border-radius: .9rem .9rem 0 0; z-index: 6; }
+
+/* ---------- side: tablet on its side (folds away) and fixed: desktop ---------- */
+html[data-lay="side"] header.top, html[data-lay="fixed"] header.top { position: fixed; inset: 0 auto var(--shdock) 0; inline-size: var(--shw); padding: .6rem; overflow: auto; overscroll-behavior: contain; pointer-events: auto; background: #0b1117; border-inline-end: 1px solid var(--line); z-index: 4; }
+html[data-lay="side"] #shdock, html[data-lay="fixed"] #shdock { inset: auto auto 0 0; inline-size: var(--shw); border-inline-end: 1px solid var(--line); }
+html[data-lay="side"] { --shw: clamp(21rem, 30vw, 24rem); }
+html[data-lay="side"] #shfold { display: inline-flex; align-items: center; }
+html[data-lay="side"] #shdock .shmodes button, html[data-lay="side"] #shfold { font-size: .85rem; padding-inline: .25rem; }
+html[data-lay="side"] header.top { transition: translate .2s ease-out, visibility .2s; box-shadow: .4rem 0 1.2rem rgba(0,0,0,.4); }
+html[data-lay="side"][data-fold="1"] header.top { translate: -105% 0; visibility: hidden; }
+html[data-lay="side"][data-fold="1"] #shdock { inline-size: auto; border-radius: 0 .6rem 0 0; border-inline-end: 1px solid var(--line); }
+html[data-lay="side"][data-fold="1"] #shdock .shmodes { flex: none; }
+/* desktop: the map starts beside the side panel; the stream card is the detail panel on the right */
+html[data-lay="fixed"] #app { inset-inline-start: var(--shw); }
+html[data-lay="fixed"] header.top > #cardwrap { position: fixed; inset: .6rem .6rem auto auto; inline-size: clamp(17rem, 28vw, 25rem); max-block-size: calc(100vh - 1.2rem); overflow: auto; z-index: 3; box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.45); }
+/* desktop: Settings (and play.js Explore) fill the side panel under the search, so the map in the middle stays clear */
+html[data-lay="fixed"] #panel, html[data-lay="fixed"] #xpanel, html[data-lay="fixed"] #gpanel { position: fixed; inset: var(--shtop, 9rem) auto var(--shdock) 0; inline-size: var(--shw); max-block-size: none; translate: none; border-radius: 0; border-inline: 0; border-block-end: 0; z-index: 4; box-shadow: none; backdrop-filter: none; background: #0e141b; }
+html[data-lay="fixed"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gpanel:not([hidden])) header.top { inset-block-end: auto; block-size: var(--shtop, 9rem); }   /* the search part scrolls by itself */
+html[data-lay="fixed"] body.flying #app { inset-inline-start: 0; }
+html[data-lay="fixed"] body.flying #shdock { display: none; }
+@media (prefers-reduced-motion: reduce) { html[data-lay] header.top, html[data-lay] #cardwrap { transition: none !important; } }
+@media print { #shdock, #shtip, #shhelp { display: none !important; } }

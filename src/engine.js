@@ -939,7 +939,7 @@
     const raw = q.trim().toLowerCase(); q = norm(q); const res = []; if (q.length < 2) return res;
     const m = q.match(/^(\d+)\s*(.*)$/);
     if (m && m[2].length >= 2) {
-      const num = +m[1], rest = m[2];
+      const num = +m[1], rest = m[2].replace(/( (\d{5}(-\d{4})?|or|oregon|ca|california|usa))+$/, "") || m[2];   // a ZIP or state at the end is not part of the street
       for (let st = 0; st < streets.length && res.length < 8; st++) {
         if (!sLow[st].startsWith(rest) && !sLow[st].includes(" " + rest)) continue;
         const k = findAddr(st, num); if (k < 0) continue;

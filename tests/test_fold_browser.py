@@ -1,7 +1,10 @@
 """v2.7.0 address fold (src/template.html): headless Chromium test of the built pages, outside run_all.py
 (the node suites load the src JS in a vm, never the template, so they cannot drive it).
 
-    py -3.11 test_fold_browser.py [page keys: rogue,bear] [--shots <folder>]
+    py -3.11 test_fold_browser.py [page keys: rogue,bear] [--shots <folder>] [--block-shell]
+
+v2.8 (12 7 26): runs with the layout shells (shell.js, shell.css) as served; --block-shell runs it with them blocked
+(the 2.7.0 layout). The shells keep the fold: the bottom dock is not part of the top card.
 
 Serves the project folder on a local http port (so play.js and buildings load), then at 390x844 (phone, touch) and
 768x1024 (tablet, touch): search + Drop leaf folds the card to a pill (input blurred, chips and form hidden); tap the pill
@@ -40,7 +43,7 @@ STATE = """() => { const h = document.querySelector('header.top'), p = document.
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("keys", nargs="?", default="rogue,bear"); ap.add_argument("--shots", default="")
+    ap = argparse.ArgumentParser(); ap.add_argument("keys", nargs="?", default="rogue,bear"); ap.add_argument("--shots", default=""); ap.add_argument("--block-shell", action="store_true")
     a = ap.parse_args()
     srv = serve(); base = f"http://127.0.0.1:{srv.server_address[1]}/"
     fails, log = [], []
@@ -60,6 +63,7 @@ def main():
                     pg = ctx.new_page(); errs = []
                     pg.on("pageerror", lambda e: errs.append(str(e)))
                     if noplay: pg.route("**/play.js", lambda r: r.abort())
+                    if a.block_shell: pg.route("**/shell.*", lambda r: r.abort())
                     pg.goto(url, wait_until="load", timeout=120000)
                     pg.wait_for_function("() => window.__shed && window.__shed.HOOKS", timeout=60000)
                     if not noplay: pg.wait_for_function("() => window.__play", timeout=60000)

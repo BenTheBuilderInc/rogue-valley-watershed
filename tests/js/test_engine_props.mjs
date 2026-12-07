@@ -280,8 +280,29 @@ for (const key of KEYS) {
     prop(fc.integer({ min: 0, max: n - 1 }), (k) => {
       const AP = api.AP; fc.pre(!!AP); const st = AP[4 * k], num = AP[4 * k + 1];
       const res = api.search(`${num} ${ST[st]}`); assert(res.some((r) => r.t === `${num} ${ST[st]}`), `${num} ${ST[st]} not found`);
+      // 2.8.0: a ZIP and state typed after the address do not hide it ("20 E Main St, Medford 97501")
+      for (const tail of [" 97501", ", OR 97501", ", Oregon 97501-1234", " or", ", OR, USA"]) { const r2 = api.search(`${num} ${ST[st]}${tail}`); assert(r2.some((r) => r.t === `${num} ${ST[st]}`), `${num} ${ST[st]}${tail} not found`); }
     });
-    return `${n} addresses`;
+    return `${n} addresses, also with a ZIP and state after them`;
+  });
+  // E11 (2.8.0) Census geocoder fallback: an address with no state is asked for in Oregon (and California on pages that reach
+  // it), and the first match inside this page's map is taken. Real answer of the geocoder (12 7 26) to "20 E Main St, Medford":
+  // Medford, Maine first, then Medford, Oregon
+  check(`${key}: E11 geocoder asks in Oregon and keeps matches on this map`, () => {
+    const E2 = loadEngine(root, key, { extras: true }), G = E2.api.geo; assert(G && G.geoQs && G.geoPick, "extras.js gives no W.geo");
+    const south = D.bbox[1] < 42;
+    const qa = G.geoQs("20 E Main St, Medford 97501", south), qb = G.geoQs("20 E Main St, Medford", south);
+    assert(qa[0] === "20 E Main St, Medford, OR 97501" && qb[0] === "20 E Main St, Medford, OR", `Oregon not asked first: ${qa} / ${qb}`);
+    assert(qa[qa.length - 1] === "20 E Main St, Medford 97501" && qa.length === (south ? 3 : 2) && (!south || qa[1] === "20 E Main St, Medford, CA 97501"), `queries ${qa}`);
+    assert(G.geoQs("100 Main St, Ashland, OR", south).length === 1 && G.geoQs("1 Main St Yreka California", south).length === 1, "an address naming the state is asked as typed");
+    const ME = { matchedAddress: "20 E MAIN ST, MEDFORD, ME, 04463", coordinates: { x: -68.986638879707, y: 45.252510296799 } };
+    const OR = { matchedAddress: "20 E MAIN ST, MEDFORD, OR, 97501", coordinates: { x: -122.873289600504, y: 42.325937182093 } };
+    const mid = { matchedAddress: "MIDDLE OF THIS MAP", coordinates: { x: (D.bbox[0] + D.bbox[2]) / 2, y: (D.bbox[1] + D.bbox[3]) / 2 } };
+    assert(G.geoPick([ME]) === null && G.geoPick([]) === null && G.geoPick(undefined) === null, "a match off this map was taken");
+    assert(G.geoPick([ME, mid]) === mid, "the match on this map was not taken");
+    const medHere = OR.coordinates.x > D.bbox[0] && OR.coordinates.x < D.bbox[2] && OR.coordinates.y > D.bbox[1] && OR.coordinates.y < D.bbox[3];
+    assert(G.geoPick([ME, OR]) === (medHere ? OR : null), `Medford OR case: ${JSON.stringify(G.geoPick([ME, OR]))}`);
+    return `queries ${qa.join(" | ")}; Medford, OR ${medHere ? "picked over Maine" : "is off this map"}`;
   });
 }
 if (process.env.PROP_RESULTS) fs.writeFileSync(process.env.PROP_RESULTS, JSON.stringify({ root, results }, null, 1));

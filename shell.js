@@ -1,0 +1,382 @@
+/* shell.js, v2.8 (12 7 26): layout shells (phone, tablet, desktop) and views (Standard, Science, Play) for the watershed
+pages. A side file beside the pages, loaded after play.js with <script src="shell.js" defer>, with its styles in
+shell.css (<link rel="stylesheet" href="shell.css">). Every shell.css rule needs an attribute only this file sets, so a
+page opened without these two files works exactly as version 2.7.0. Written so the MapLibre pages can load the same
+two files: it depends only on what is listed here, and checks each before using it.
+Needs (the page):    #map (required: without it this file does nothing), #app, header.top
+Uses when present:   #stage, #cardwrap, #card, #cardclose, #spotbox, #q, #pill, #paneltoggle, #panel, a[href*="methods"];
+play.js: window.__play (Play is offered only when it is there), #xbtn (Explore button), #xpanel
+window.__shed (engine; Science numbers, CSV and hover readouts need it, everything else works without it):
+D (name, names, q, v, wkm, hkm, vex, gauges [id, name, u, v, p50, n, nw, yrs, rg, inShed], valid
+[calSpeed, nSpeed, bHigh, flow]), S (n, o, g, off), NIN, XY, state (Q, V, live, liveAt, month, monthUsed,
+mult, cardSeg, cardF, srcOpen, leaf), travel(seg, f), leafPoints(), heightUV(u, v), uvToLonLat(u, v),
+doy(), MONTHS, fmtT(s), camera, HOOKS.drop
+Sets:                document.documentElement.dataset.mode = standard | science | play
+document.documentElement.dataset.shell = phone | tablet | desktop
+dataset.lay = sheet | side | fixed (the layout shell.css draws: phone and tablet portrait = sheet,
+tablet landscape = side, desktop = fixed); dataset.fold = 1 while the tablet side sheet is folded away
+Events (window):     "wsmode" {detail: {mode}} and "wsshell" {detail: {shell}}, once at DOMContentLoaded (after every
+deferred script, so play.js hears them whatever the order) and on every change
+Link and storage:    #mode=science or #mode=play in the link, kept beside #at=, #drop= and &fly=1; Standard writes no
+mode= (the default); the last view is remembered in localStorage "wsMode"; shortcuts on/off in "wsKeys"
+Adds:                #shdock (view switch, help, side-sheet fold), .shhead (first child of #cardwrap: the sheet's header row,
+holding #shgrip, the sheet handle, and the page's #cardclose, moved into it),
+#shnote (Standard accuracy note) and #shsci (Science panel) in #cardwrap, #shtip (hover readout),
+#shhelp (dialog: views, layouts, keyboard shortcuts)
+Test handle:         window.__shell (pure logic below plus the live state)
+Shell table (pick):  width at or under 40em (the template's phone breakpoint, same as play.js) -> phone;
+coarse pointer with the short side under 500 px (a phone on its side) -> phone;
+coarse pointer under 1400 px wide, or fine pointer under 1024 px -> tablet; else desktop.
+Tablet: taller than wide = portrait (sheet, like a phone), else landscape (side sheet).
+Never by browser name. Rechecked on resize, rotation and pointer change. */
+(function () {
+"use strict";
+const MODES = ["standard", "science", "play"], SNAPS = ["peek", "half", "full"];
+function pick(w, h, coarse, narrow) {
+if (narrow || (coarse && Math.min(w, h) < 500)) return "phone";
+if (coarse ? w < 1400 : w < 1024) return "tablet";
+return "desktop";
+}
+const layFor = (shell, w, h) => shell === "phone" ? "sheet" : shell === "tablet" ? (h > w ? "sheet" : "side") : "fixed";
+function readMode(hash) {
+const m = /(?:^|[#&?])mode=([a-z]+)(?=$|&)/i.exec(String(hash || ""));
+const v = m && m[1].toLowerCase(); return MODES.includes(v) ? v : null;
+}
+function writeMode(hash, mode) {   // keeps every other part of the hash, in order; Standard writes none
+const parts = String(hash || "").replace(/^#/, "").split("&").filter((p) => p && !/^mode=/i.test(p));
+if (MODES.includes(mode) && mode !== "standard") parts.push("mode=" + mode);
+return parts.length ? "#" + parts.join("&") : "";
+}
+const firstMode = (hash, stored, playOk) => { let m = readMode(hash) || (MODES.includes(stored) ? stored : "standard"); if (m === "play" && !playOk) m = "standard"; return m; };
+const snapStep = (s, d) => SNAPS[Math.min(Math.max(SNAPS.indexOf(s) + d, 0), SNAPS.length - 1)] || "peek";
+const snapCycle = (s) => SNAPS[(SNAPS.indexOf(s) + 1) % SNAPS.length];
+function snapAfterDrag(px, heights, vel, from) {
+if (vel < -0.5) return snapStep(from, 1);
+if (vel > 0.5) return snapStep(from, -1);
+let best = "peek", bd = Infinity; for (const s of SNAPS) { const d = Math.abs(heights[s] - px); if (d < bd) { bd = d; best = s; } } return best;
+}
+const ACC = {"n": 896, "medErr": 52, "within2": 64.7, "ver": "2.6.3", "what": "1991-2020, USGS and OWRD"};
+const csvCell = (x) => { const s = x === null || x === undefined ? "" : String(x); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const toCSV = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+const r4 = (x) => (isFinite(x) ? +(+x).toPrecision(4) : "");
+const CMS = 0.0283168, MPS = 0.3048;
+function streamSci(W, seg, f) {
+const D = W.D, S = W.S, st = W.state, m = st.monthUsed || st.month, M = (W.MONTHS || [])[m - 1] || "this month";
+const q = st.Q[seg], v = st.V[seg];
+const q0 = D.q[seg][m] || D.q[seg][0] || 0.01, v0 = D.v[seg][m] || D.v[seg][0] || 0.5;
+const ratio = q / q0, bHigh = (D.valid && D.valid.bHigh) || 0.34, b = ratio <= 1 ? 0.34 : bHigh;
+const vCalc = Math.min(Math.max(v0 * Math.pow(ratio, b), 0.1), 9);
+const G = D.gauges[S.g[seg]] || {}, live = st.live[G.id], at = st.liveAt[G.id], dy = W.doy ? W.doy() : null;
+const p50 = G.p50 && dy !== null ? G.p50[dy] : null, nrm = G.n && G.n[m] > 0 ? G.n[m] : null;
+const tr = W.travel ? W.travel(seg, f || 0) : { ms: [] }; const ms = tr.ms || [];
+const name = (D.names && D.names[S.n[seg]]) || "Unnamed stream";
+const rows = [
+{ k: "stream", label: "Stream", value: name, unit: "", alt: `segment ${seg}, order ${S.o[seg]}`, altUnit: "", formula: "", source: "USGS NHDPlus stream lines" },
+{ k: "discharge", label: "Discharge", value: r4(q), unit: "cfs", alt: r4(q * CMS), altUnit: "m3/s",
+formula: `EROM ${M} mean here ${r4(q0)} cfs; flow now = ${ratio.toFixed(3)} x that, re-based on USGS ${G.id || "-"} (${live > 0 ? `reading ${r4(live)} cfs` : nrm ? `normal ${r4(nrm)} cfs` : "no reading"}) and the streams above${st.mult !== 1 ? `, then x ${st.mult} on the flow slider` : ""}. Each step: Sources and dates on the stream card.`,
+source: "USGS NHDPlus V2 EROM monthly flow (1971-2000); USGS Water Data API (live, provisional)" },
+{ k: "speed", label: "Mean speed", value: r4(v), unit: "ft/s", alt: r4(v * MPS), altUnit: "m/s",
+formula: `V = V_EROM x (Q / Q_EROM)^b = ${v0.toFixed(3)} x ${ratio.toFixed(3)}^${b} = ${vCalc.toFixed(3)} ft/s, kept within 0.1 to 9 ft/s; b = 0.34 at or below EROM flow, ${bHigh} above (fitted to storm peaks)`,
+source: "USGS NHDPlus V2 EROM velocity; exponent from calibrate.py (Methods)" },
+{ k: "gauge", label: "Gauge this stream is scaled from", value: G.id ? `USGS ${G.id}` : "none", unit: "", alt: G.name || "", altUnit: "", formula: "", source: "USGS Water Data API" },
+{ k: "live", label: "Gauge reading", value: live > 0 ? r4(live) : "", unit: "cfs", alt: live > 0 ? r4(live * CMS) : "", altUnit: "m3/s",
+formula: at ? `reading at ${at.toISOString ? at.toISOString() : at}` : "no reading loaded", source: "USGS Water Data API, provisional" },
+{ k: "p50", label: "Daily median for this date (50th percentile)", value: p50 > 0 ? r4(p50) : "", unit: "cfs", alt: p50 > 0 ? r4(p50 * CMS) : "", altUnit: "m3/s",
+formula: `median of the daily means for this calendar day${G.yrs ? `, ${G.yrs}` : ""}`, source: "USGS daily statistics" },
+{ k: "pctmed", label: "Reading as % of daily median", value: live > 0 && p50 > 0 ? Math.round(100 * live / p50) : "", unit: "%", alt: "", altUnit: "",
+formula: live > 0 && p50 > 0 ? `100 x ${r4(live)} / ${r4(p50)}` : "needs a reading and a median", source: "from the two rows above" },
+{ k: "normal", label: `Normal ${M} mean at the gauge`, value: nrm ? r4(nrm) : "", unit: "cfs", alt: nrm ? r4(nrm * CMS) : "", altUnit: "m3/s",
+formula: `mean of ${M} monthly means, ${G.nw || "1991-2020"}`, source: "USGS (and OWRD for small streams) monthly records" },
+{ k: "range", label: "Speed spread at the gauge (10th to 90th percentile, model / measured)", value: G.rg ? `${G.rg[0]} to ${G.rg[1]}` : "", unit: "", alt: "", altUnit: "",
+formula: "sets the 80% range on every travel time below", source: "USGS field measurements of water speed (Methods, model check)" },
+];
+for (const x of [ms[0], ms.length > 1 ? ms[ms.length - 1] : null]) if (x) rows.push({ k: "time", label: `Water reaches ${x.label} in`, value: r4(x.t / 3600), unit: "hours",
+alt: `${r4(Math.min(x.tl, x.t) / 3600)} to ${r4(Math.max(x.th, x.t) / 3600)}`, altUnit: "hours, 80% range",
+formula: "t = sum over the streams below of length / V (time in a reservoir not counted); range: each stream's time x its gauge's 10th and 90th percentile",
+source: "NHDPlus V2 lengths; speeds above" });
+return { seg, name, rows, vCalc, v, q, ratio, b };
+}
+function streamRows(W, seg, f) {
+const s = streamSci(W, seg, f);
+return [[`# ${W.D.name} watershed, one stream, Science view. Downloaded ${new Date().toISOString()}. Estimates from a model, not measurements, except the gauge rows.`],
+["quantity", "value", "unit", "value_other_units", "other_unit", "formula", "source"], ...s.rows.map((r) => [r.label, r.value, r.unit, r.alt, r.altUnit, r.formula, r.source])];
+}
+function routeRows(W) {
+const pts = W.leafPoints ? W.leafPoints() : []; if (!pts.length) return null;
+const rows = [[`# ${W.D.name} watershed leaf route, Science view. Downloaded ${new Date().toISOString()}. Estimates only; times often within a factor of two.`],
+["part", "distance_km", "lat", "lon", "elevation_m", "stream", "stream_order", "discharge_cfs", "discharge_m3s", "speed_ft_s", "speed_m_s", "hours_from_drop"]];
+for (const p of pts) rows.push([p.part, p.d.toFixed(3), p.lat.toFixed(6), p.lon.toFixed(6), (+p.h).toFixed(1), p.name, p.order,
+p.q === "" ? "" : r4(p.q), p.q === "" ? "" : r4(p.q * CMS), p.v === "" ? "" : (+p.v).toFixed(3), p.v === "" ? "" : (p.v * MPS).toFixed(3), (p.t / 3600).toFixed(3)]);
+return rows;
+}
+function gaugeRows(W) {
+const D = W.D, st = W.state, m = st.monthUsed || st.month, dy = W.doy ? W.doy() : null;
+const rows = [[`# ${D.name} watershed stream gauges, Science view. Downloaded ${new Date().toISOString()}. Live readings are provisional.`],
+["usgs_id", "name", "lat", "lon", "reading_cfs", "reading_m3s", "reading_time", "daily_median_cfs", "percent_of_daily_median", "normal_month_cfs", "normal_period", "record_years", "speed_p10", "speed_p90", "inside_watershed", "source"]];
+for (const G of D.gauges) {
+const q = st.live[G.id], at = st.liveAt[G.id], p50 = G.p50 && dy !== null ? G.p50[dy] : null, n = G.n && G.n[m] > 0 ? G.n[m] : "";
+const ll = W.uvToLonLat ? W.uvToLonLat(G.u, G.v) : ["", ""];
+rows.push([G.id, G.name, ll[1] === "" ? "" : (+ll[1]).toFixed(5), ll[0] === "" ? "" : (+ll[0]).toFixed(5), q > 0 ? q : "", q > 0 ? r4(q * CMS) : "", at && at.toISOString ? at.toISOString() : "",
+p50 > 0 ? p50 : "", q > 0 && p50 > 0 ? Math.round(100 * q / p50) : "", n, G.nw || "", G.yrs || "", G.rg ? G.rg[0] : "", G.rg ? G.rg[1] : "", G.inShed === false ? "no" : "yes",
+"USGS Water Data API (readings); USGS daily statistics (median)"]);
+}
+return rows;
+}
+function accLines(D, acc) {
+const out = [], pc = (x) => `${Math.round(x * 100)}%`;
+if (acc) out.push({ what: "Monthly flows", text: `against ${acc.n} measured monthly means (${acc.what || "USGS and OWRD"}): median error ${acc.medErr}%, within a factor of 2 for ${acc.within2}%`, source: `Methods, version ${acc.ver} history` });
+const FT = D && D.valid && D.valid.flow;
+if (FT && FT.all && FT.all.between && FT.all.noUp) {
+out.push({ what: "Daily flow between gauges", text: `median error ${pc(FT.all.between.E.medErr)} at ${FT.all.between.n} gauges hidden one at a time (${FT.years})`, source: "flow_test.py (Methods, flow check)" });
+out.push({ what: "Daily flow with no gauge upstream", text: `median error ${pc(FT.all.noUp.F.medErr)} at ${FT.all.noUp.n} gauges (${FT.years})`, source: "flow_test.py (Methods, flow check)" });
+}
+const C = D && D.valid && D.valid.calSpeed;
+if (C) out.push({ what: "Water speed", text: `model / measured median ${C.median}; within 1.5 times for ${C.within_1_5}%, within 2 times for ${C.within_2}% of ${(D.valid.nSpeed || C.n).toLocaleString("en-US")} measurements`, source: "USGS field measurements (Methods, model check)" });
+return out;
+}
+const noteText = (acc) => acc ? `Flows and times are model estimates. Monthly flows were within a factor of 2 of measured ${acc.within2}% of the time (${acc.n} checks); times are often within a factor of two.`
+: "Flows and times are model estimates; times are often within a factor of two.";
+const KEYS = [["?", "this help"], ["/", "search an address"], ["1", "Standard view"], ["2", "Science view"], ["3", "Play view"], ["s", "Settings"], ["e", "Explore (Play)"],
+["c", "close the stream card"], ["m", "go to the map (then arrow keys move it, Enter drops a leaf)"], ["p", "fold the side panel, or resize the bottom sheet"]];
+const L = { MODES, SNAPS, pick, layFor, readMode, writeMode, firstMode, snapStep, snapCycle, snapAfterDrag, ACC, toCSV, csvCell, streamSci, streamRows, routeRows, gaugeRows, accLines, noteText, KEYS };
+window.__shell = L;
+const doc = typeof document !== "undefined" ? document : null;
+if (!doc || !doc.getElementById || !doc.getElementById("map")) return;   // not a map page (or the node test): logic only
+const $ = (i) => doc.getElementById(i), H = doc.documentElement, esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mk = (tag, id, cls) => { const e = doc.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; return e; };
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } return null; };
+const W = () => window.__shed || null, playOk = () => !!window.__play;
+const mq = (q) => !!(window.matchMedia && matchMedia(q).matches);
+let mode = firstMode(location.hash, store("wsMode"), playOk()), shell = null, lay = null, started = false;
+const fire = (t, d) => { try { window.dispatchEvent(new CustomEvent(t, { detail: d })); } catch (e) { /* old browser */ } };
+const dock = mk("div", "shdock"); dock.setAttribute("role", "toolbar"); dock.setAttribute("aria-label", "View");
+dock.innerHTML = `<div class="shmodes" role="group" aria-label="View">${MODES.map((m) => `<button type="button" data-mode="${m}" aria-pressed="false">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>` +
+`<button type="button" id="shfold" aria-expanded="true" aria-label="Hide panel">Hide</button><button type="button" id="shhelpbtn" aria-haspopup="dialog" aria-label="Help and keyboard shortcuts">?</button>`;
+doc.body.appendChild(dock);
+const hdr = doc.querySelector("header.top"); if (hdr && !hdr.id) hdr.id = "shside";
+if (hdr) $("shfold").setAttribute("aria-controls", hdr.id);
+dock.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.mode === mode && started) fire("wsmode", { mode, again: true }); else setMode(b.dataset.mode); }));
+const help = mk("dialog", "shhelp"); help.setAttribute("aria-labelledby", "shhelpt");
+doc.body.appendChild(help);
+function drawHelp() {
+const on = store("wsKeys") !== "0";
+help.innerHTML = `<div class="dlghead"><span id="shhelpt">Views, layout and shortcuts</span><button type="button" id="shhelpx">Close</button></div>
+<p><b>Standard</b>: the map in plain words, with short accuracy notes. <b>Science</b>: units, gauge numbers, the daily median and percentiles, the accuracy log, the formula and source behind each number, and CSV downloads. <b>Play</b>: flythrough, Explore and games${playOk() ? "" : " (not on this copy of the page)"}. The view is kept in the page link and remembered on this device.</p>
+<p>Layout follows the screen: phones get the full map with a bottom sheet (drag its handle, or press it: peek, half, full); tablets a side panel that folds away (upright tablets work like phones); desktops a fixed side panel, a detail panel and hover readouts.</p>
+<h3 class="sub">Keyboard shortcuts${on ? "" : " (off)"}</h3>
+<dl class="facts">${KEYS.map(([k, t]) => `<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd></div>`).join("")}</dl>
+<p class="small">Shortcuts work when the cursor is not in a text box. Esc closes this box.</p>
+<div class="row"><button type="button" id="shkeys" aria-pressed="${on}">Single-key shortcuts ${on ? "on" : "off"}</button></div>`;
+$("shhelpx").addEventListener("click", () => help.close());
+$("shkeys").addEventListener("click", () => { store("wsKeys", on ? "0" : "1"); drawHelp(); $("shkeys").focus(); });
+}
+const openHelp = () => { drawHelp(); if (help.showModal) { if (!help.open) help.showModal(); } else help.setAttribute("open", ""); };
+$("shhelpbtn").addEventListener("click", openHelp);
+const cw = $("cardwrap");
+const grip = mk("button", "shgrip"); grip.type = "button";
+const sci = mk("section", "shsci"); sci.setAttribute("aria-label", "Science view");
+const note = mk("p", "shnote", "small");
+let snap = "peek";
+const snapPx = () => { const vh = innerHeight; return { peek: Math.min(6.5 * rem(), vh * 0.3), half: vh * 0.36, full: vh * 0.86 }; };
+const rem = () => parseFloat(getComputedStyle(H).fontSize) || 16;
+function setSnap(s) {
+snap = SNAPS.includes(s) ? s : "peek"; if (!cw) return; cw.dataset.snap = snap;
+grip.setAttribute("aria-label", `Details sheet, ${snap === "peek" ? "small" : snap === "half" ? "half open" : "full"}. Press to resize; arrow keys up and down.`);
+grip.setAttribute("aria-expanded", String(snap !== "peek"));
+}
+if (cw) {
+const head = mk("div", null, "shhead"); head.appendChild(grip); const cx = $("cardclose"); if (cx && cx.parentNode === cw) head.appendChild(cx);
+cw.insertBefore(head, cw.firstChild); const sp = $("spotbox"); cw.insertBefore(note, sp || null); cw.appendChild(sci);
+grip.setAttribute("aria-controls", cw.id); setSnap("peek");
+grip.addEventListener("click", () => { if (!drag.moved) setSnap(snapCycle(snap)); });
+grip.addEventListener("keydown", (e) => {
+const to = e.key === "ArrowUp" ? snapStep(snap, 1) : e.key === "ArrowDown" ? snapStep(snap, -1) : e.key === "Home" ? "peek" : e.key === "End" ? "full" : null;
+if (to) { e.preventDefault(); setSnap(to); }
+});
+const drag = { on: false, moved: false };
+grip.addEventListener("pointerdown", (e) => {
+if (lay !== "sheet") return; drag.on = true; drag.moved = false; drag.y0 = e.clientY; drag.h0 = cw.getBoundingClientRect().height; drag.t = performance.now(); drag.y = e.clientY; drag.v = 0;
+try { grip.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ }
+});
+grip.addEventListener("pointermove", (e) => {
+if (!drag.on) return; const dy = e.clientY - drag.y0; if (Math.abs(dy) > 6) drag.moved = true;
+const t = performance.now(); if (t > drag.t) { drag.v = (e.clientY - drag.y) / (t - drag.t); drag.t = t; drag.y = e.clientY; }
+if (drag.moved) cw.style.blockSize = `${Math.max(48, Math.min(innerHeight * 0.9, drag.h0 - dy))}px`;
+});
+const end = () => {
+if (!drag.on) return; drag.on = false;
+if (drag.moved) { const px = cw.getBoundingClientRect().height; cw.style.blockSize = ""; setSnap(snapAfterDrag(px, snapPx(), drag.v, snap)); setTimeout(() => { drag.moved = false; }, 0); }
+};
+grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+cw.addEventListener("focusin", (e) => { if (lay === "sheet" && snap === "peek" && e.target !== grip) setSnap("half"); });
+let wasHidden = cw.hidden;
+new MutationObserver(() => { if (wasHidden && !cw.hidden && snap === "peek") setSnap("half"); if (!wasHidden && cw.hidden) setSnap("peek"); wasHidden = cw.hidden; }).observe(cw, { attributes: true, attributeFilter: ["hidden"] });
+}
+const dropSnap = () => { if (lay !== "sheet") return; if (snap === "full") setSnap("half"); if (cw) cw.scrollTop = 0; };   // and from the top of the new card
+function sheetTake() {
+if (lay !== "sheet") return;
+const p = $("panel"), pc = $("panelclose"); if (p && !p.hidden) { if (pc) pc.click(); else p.hidden = true; }
+const x = $("xpanel"), xb = $("xbtn"); if (x && !x.hidden && xb) xb.click();
+}
+const tapAt = {};
+if ($("map")) {
+$("map").addEventListener("pointerdown", (e) => { tapAt[e.pointerId] = [e.clientX, e.clientY]; });
+$("map").addEventListener("pointerup", (e) => { const a = tapAt[e.pointerId]; delete tapAt[e.pointerId]; if (a && Object.keys(tapAt).length === 0 && Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 8) sheetTake(); });
+}
+if ($("searchform")) $("searchform").addEventListener("submit", () => sheetTake());
+if ($("results")) $("results").addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("button")) sheetTake(); });
+function measure() {
+const w = innerWidth, h = innerHeight, coarse = mq("(pointer: coarse)"), narrow = mq("(max-width: 40em)");
+const s = pick(w, h, coarse, narrow); return { shell: s, lay: layFor(s, w, h) };
+}
+let lastMap = "";
+function nudge() { const c = $("map"); const k = c ? `${c.clientWidth}x${c.clientHeight}` : ""; if (k !== lastMap) { lastMap = k; window.dispatchEvent(new Event("resize")); } }
+function applyShell() {
+const m = measure(); if (m.shell === shell && m.lay === lay) return;
+const changed = m.shell !== shell; shell = m.shell; lay = m.lay;
+H.dataset.shell = shell; H.dataset.lay = lay;
+if (lay !== "side") delete H.dataset.fold; drawFold(); measureTop();
+if (changed && started) fire("wsshell", { shell });
+requestAnimationFrame(nudge);    // the map's box may have changed: the engine sizes its canvas on "resize"
+}
+function measureTop() {
+if (lay === "sheet" && hdr) {   // phone: where the top card ends (the race and plume read-outs go just under it): --shtopS
+let b = 0; for (const c of hdr.children) { if (c === cw || !c.offsetHeight) continue; b = Math.max(b, c.getBoundingClientRect().bottom); }
+H.style.setProperty("--shtopS", `${Math.round(Math.min(b, innerHeight * 0.5))}px`); return;
+}
+if (lay !== "fixed" || !hdr) return;
+let b = 0; for (const c of hdr.children) { if (c === cw || !c.offsetHeight) continue; b = Math.max(b, c.offsetTop + c.offsetHeight); }   // content height, not moved by scrolling
+H.style.setProperty("--shtop", `${Math.round(Math.min(hdr.getBoundingClientRect().top + b + 8, innerHeight * 0.6))}px`);
+}
+if (hdr && window.ResizeObserver) { const ro = new ResizeObserver(() => measureTop()); const obs = () => { for (const c of hdr.children) ro.observe(c); }; obs(); new MutationObserver(() => { obs(); measureTop(); }).observe(hdr, { childList: true }); }
+function drawFold() {
+const f = H.dataset.fold === "1", b = $("shfold"); b.textContent = f ? "Show" : "Hide"; b.setAttribute("aria-label", f ? "Show panel" : "Hide panel"); b.setAttribute("aria-expanded", String(!f));
+if (hdr) { if (f) hdr.setAttribute("inert", ""); else hdr.removeAttribute("inert"); }
+}
+function toggleFold() { if (lay !== "side") return; if (H.dataset.fold === "1") delete H.dataset.fold; else H.dataset.fold = "1"; drawFold(); requestAnimationFrame(nudge); }
+$("shfold").addEventListener("click", toggleFold);
+addEventListener("resize", applyShell); addEventListener("orientationchange", applyShell);
+for (const q of ["(pointer: coarse)", "(max-width: 40em)", "(orientation: portrait)"]) { try { const l = matchMedia(q); (l.addEventListener ? l.addEventListener("change", applyShell) : l.addListener(applyShell)); } catch (e) { /* no matchMedia */ } }
+if (window.ResizeObserver && $("map")) new ResizeObserver(() => nudge()).observe($("map"));   // play.js hides the side panel while flying
+let srcWas = null;
+function setMode(m, how) {
+if (!MODES.includes(m) || (m === "play" && !playOk())) m = "standard";
+const changed = m !== mode; mode = m; H.dataset.mode = mode;
+if (!how || !how.noStore) store("wsMode", mode);
+if (!how || !how.noHash) { const nh = writeMode(location.hash, mode); if (nh !== location.hash && !(nh === "" && !location.hash)) { try { history.replaceState(history.state, "", location.pathname + location.search + nh); } catch (e) { /* file:// may refuse */ } } }
+dock.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+const w = W();
+if (w && w.state) {   // Science opens "Sources and dates" on the card (the formula and source of each number); leaving puts it back
+if (mode === "science") { if (srcWas === null) srcWas = !!w.state.srcOpen; w.state.srcOpen = true; }
+else if (srcWas !== null) { w.state.srcOpen = srcWas; srcWas = null; }
+const d = $("card") && $("card").querySelector("details.srcs"); if (d) d.open = !!w.state.srcOpen;
+}
+drawSci();
+if (changed && started) fire("wsmode", { mode });
+}
+function keepHash() { if (mode !== "standard" && readMode(location.hash) !== mode) { try { history.replaceState(history.state, "", location.pathname + location.search + writeMode(location.hash, mode)); } catch (e) { /* file:// */ } } }
+addEventListener("hashchange", () => { const m = readMode(location.hash); if (m && m !== mode) setMode(m, { noHash: true }); });
+const n2 = (x, u) => x === "" || x === null || x === undefined ? "" : `${typeof x === "number" ? x.toLocaleString("en-US") : esc(x)}${u ? " " + esc(u) : ""}`;
+function save(name, rows) {
+const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([toCSV(rows)], { type: "text/csv" })); a.download = name;
+doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const stamp = () => { const d = new Date(); return `${d.getMonth() + 1} ${d.getDate()} ${String(d.getFullYear()).slice(2)}`; };
+let sciKey = "";
+function drawSci(force) {
+note.textContent = noteText(ACC);
+if (mode !== "science") return;
+const w = W(); const st = w && w.state; const seg = st && st.cardSeg !== undefined && cw && !cw.hidden ? st.cardSeg : -1;
+const key = [seg, st && st.cardF, st && st.mult, st && st.liveOk, st && Object.keys(st.live || {}).length, st && st.leaf ? 1 : 0, st && st.monthUsed, st && st.liveTime, st && st.past ? 1 : 0].join("|");
+if (!force && key === sciKey && sci.childElementCount) return; sciKey = key;
+if (!w || !w.D || !st) { sci.innerHTML = `<h2>Science view</h2><p class="small">The map engine is not running on this page, so there are no numbers to show.</p>`; return; }
+let html = `<h2>Science view</h2>`;
+if (seg >= 0) {
+let s = null; try { s = streamSci(w, seg, st.cardF); } catch (e) { s = null; }
+if (s) html += `<h3 class="sub">This stream: numbers, formula and source</h3><div class="shtab" role="region" aria-label="This stream" tabindex="0"><table><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th><th scope="col">Formula and source</th></tr></thead><tbody>` +
+s.rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${n2(r.value, r.unit)}${r.alt !== "" ? `<br><span class="small">${n2(r.alt, r.altUnit)}</span>` : ""}</td><td>${r.formula ? esc(r.formula) + "<br>" : ""}<span class="small">${esc(r.source)}</span></td></tr>`).join("") + `</tbody></table></div>`;
+} else html += `<p class="small">Tap or click a stream (or drop a leaf) for its numbers, formula and source.</p>`;
+const g = gaugeRows(w).slice(2);
+html += `<h3 class="sub">Gauges on this page (${g.length})</h3><div class="shtab" role="region" aria-label="Gauges" tabindex="0"><table><thead><tr><th scope="col">USGS gauge</th><th scope="col">Reading</th><th scope="col">Daily median, this date</th><th scope="col">% of median</th><th scope="col">Normal this month</th></tr></thead><tbody>` +
+g.map((r) => `<tr><th scope="row">${esc(r[0])}<br><span class="small">${esc(r[1])}</span></th><td>${r[4] !== "" ? `${n2(r[4], "cfs")}<br><span class="small">${n2(r[5], "m3/s")}</span>` : "no reading"}</td><td>${n2(r[7], "cfs")}</td><td>${n2(r[8], r[8] === "" ? "" : "%")}</td><td>${n2(r[9], "cfs")}${r[10] ? `<br><span class="small">${esc(r[10])}</span>` : ""}</td></tr>`).join("") +
+`</tbody></table></div><p class="small">Readings: USGS Water Data API, live and provisional. Daily median: the 50th percentile of the gauge's daily means for this calendar day (USGS daily statistics). Normal: mean of this month's monthly means over the period shown.</p>`;
+const acc = accLines(w.D, ACC), mh = doc.querySelector('a[href*="methods"]');
+html += `<h3 class="sub">Accuracy log</h3><ul class="shacc">${acc.map((a) => `<li><b>${esc(a.what)}:</b> ${esc(a.text)}. <span class="small">${esc(a.source)}</span></li>`).join("")}</ul>` +
+(mh ? `<p class="small"><a href="${esc(mh.getAttribute("href"))}">Methods: how each number is made and checked</a></p>` : "");
+html += `<h3 class="sub">Download (CSV)</h3><div class="row"><button type="button" id="shcsvs"${seg >= 0 ? "" : " disabled"}>This stream</button><button type="button" id="shcsvr"${st.leaf ? "" : " disabled"}>Leaf route</button><button type="button" id="shcsvg">Gauges</button></div>`;
+sci.innerHTML = html;
+const nm = w.D.name;
+$("shcsvs").addEventListener("click", () => { if (st.cardSeg !== undefined) save(`Watershed ${nm} stream science ${stamp()}.csv`, streamRows(w, st.cardSeg, st.cardF)); });
+$("shcsvr").addEventListener("click", () => { const r = routeRows(w); if (r) save(`Watershed ${nm} leaf route science ${stamp()}.csv`, r); });
+$("shcsvg").addEventListener("click", () => save(`Watershed ${nm} gauges science ${stamp()}.csv`, gaugeRows(w)));
+}
+if ($("card")) new MutationObserver(() => { if (mode === "science") { const w = W(), d = $("card").querySelector("details.srcs"); if (d && w && w.state && !d.open) d.open = true; drawSci(); } }).observe($("card"), { childList: true });
+if (cw) new MutationObserver(() => drawSci()).observe(cw, { attributes: true, attributeFilter: ["hidden"] });
+setInterval(() => { if (mode === "science" && !doc.hidden) drawSci(); }, 5000);   // live readings arrive after load
+const tip = mk("div", "shtip"); tip.setAttribute("aria-hidden", "true"); tip.hidden = true; ($("stage") || doc.body).appendChild(tip);
+let proj = null, projKey = "";
+function project(w) {
+const c = $("map"), cam = w.camera, D = w.D; if (!cam || !window.THREE || !D || !w.XY) return null;
+const k = cam.matrixWorld.elements.join(",") + cam.projectionMatrix.elements[0] + c.clientWidth + "x" + c.clientHeight;
+if (k === projKey && proj) return proj; projKey = k;
+const v = new THREE.Vector3(), cwid = c.clientWidth, chei = c.clientHeight, vex = D.vex, n = w.XY.length / 2;
+const at = (u, vv, lift) => { v.set((u - 0.5) * D.wkm, w.heightUV(u, vv) / 1000 * vex + (lift || 0), (vv - 0.5) * D.hkm).project(cam); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * cwid, (1 - v.y) / 2 * chei] : null; };
+const pts = new Float32Array(n * 2).fill(NaN);
+for (let i = 0; i < n; i++) { const p = at(w.XY[2 * i], w.XY[2 * i + 1]); if (p) { pts[2 * i] = p[0]; pts[2 * i + 1] = p[1]; } }
+proj = { pts, gauges: D.gauges.map((G) => at(G.u, G.v)) }; return proj;
+}
+function segOf(w, k) { const off = w.S.off; let lo = 0, hi = Math.min(w.NIN, off.length - 1) - 1; if (k < off[0] || k >= off[hi + 1]) return -1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (off[m] <= k) lo = m; else hi = m - 1; } return lo; }
+let tipT = 0, tipLate = 0;
+const map = $("map");
+map.addEventListener("pointermove", hover);
+function hover(e) {
+if (e.pointerType !== "mouse" || e.buttons || shell !== "desktop") { tip.hidden = true; return; }
+const t = performance.now(); if (t - tipT < 80) { clearTimeout(tipLate); tipLate = setTimeout(() => hover(e), 90); return; } tipT = t; clearTimeout(tipLate);   // the last move always counts
+const w = W(); if (!w || !w.D || !w.state || doc.body.classList.contains("flying")) { tip.hidden = true; return; }
+let P; try { P = project(w); } catch (x) { P = null; } if (!P) return;
+const r = map.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, st = w.state, U = (a) => a.toLocaleString("en-US", { maximumFractionDigits: a < 10 ? 2 : a < 100 ? 1 : 0 });
+let html = "", gd = 14 * 14;
+P.gauges.forEach((p, k) => { if (!p) return; const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < gd) { gd = d; const G = w.D.gauges[k], q = st.live[G.id], p50 = G.p50 && w.doy ? G.p50[w.doy()] : 0;
+html = `<b>USGS ${esc(G.id)}</b> ${esc(G.name)}<br>${q > 0 ? `${U(q)} cfs now${p50 > 0 ? `, ${Math.round(100 * q / p50)}% of the daily median` : ""}` : "no reading"}`; } });
+if (!html) {
+let best = -1, bd = 10 * 10; const pts = P.pts;
+for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] - x; if (dx > 10 || dx < -10) continue; const d = dx * dx + (pts[i + 1] - y) ** 2; if (d < bd) { bd = d; best = i / 2; } }
+const s = best >= 0 ? segOf(w, best) : -1;
+if (s >= 0) { const nm = (w.D.names && w.D.names[w.S.n[s]]) || "Unnamed stream", q = st.Q[s], v = st.V[s];
+html = `<b>${esc(nm)}</b><br>${U(q)} cfs (${U(q * CMS)} m3/s), ${U(v * 0.681818)} mph`; }
+}
+if (!html) { tip.hidden = true; return; }
+tip.innerHTML = html; tip.hidden = false;
+const sr = ($("stage") || doc.body).getBoundingClientRect(); tip.style.left = `${Math.min(e.clientX - sr.left + 14, sr.width - tip.offsetWidth - 6)}px`; tip.style.top = `${Math.max(e.clientY - sr.top - tip.offsetHeight - 10, 4)}px`;
+}
+map.addEventListener("pointerleave", () => { clearTimeout(tipLate); tip.hidden = true; });
+doc.addEventListener("keydown", (e) => {
+if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+const t = e.target, tag = t && t.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+if (help.open && e.key !== "?") return;
+if (store("wsKeys") === "0" && e.key !== "?") return;
+const k = e.key, click = (id) => { const b = $(id); if (b && !b.disabled && b.offsetParent !== null) { b.click(); return true; } return false; };
+let done = true;
+if (k === "?") openHelp();
+else if (k === "/") { const hd = doc.querySelector("header.top.fold"); if (hd && $("pill")) $("pill").click(); else if ($("q")) $("q").focus(); }
+else if (k === "1" || k === "2" || k === "3") setMode(MODES[+k - 1]);
+else if (k === "s" || k === "S") done = click("paneltoggle");
+else if (k === "e" || k === "E") done = click("xbtn");
+else if (k === "c" || k === "C") done = click("cardclose");
+else if (k === "m" || k === "M") map.focus();
+else if (k === "p" || k === "P") { if (lay === "side") toggleFold(); else if (lay === "sheet") setSnap(snapCycle(snap)); else done = false; }
+else done = false;
+if (done) e.preventDefault();
+});
+if (W() && W().HOOKS && W().HOOKS.drop) W().HOOKS.drop.push(() => { keepHash(); dropSnap(); });
+applyShell(); setMode(mode, { noStore: true });
+const go = () => {
+if (started) return; started = true;
+if (mode === "play" && !playOk()) setMode("standard", { noStore: true });
+dock.querySelector('[data-mode="play"]').hidden = !playOk();
+fire("wsshell", { shell }); fire("wsmode", { mode });
+};
+if (doc.readyState === "complete") setTimeout(go, 0); else { doc.addEventListener("DOMContentLoaded", go); addEventListener("load", go); }
+Object.defineProperties(L, { mode: { get: () => mode }, shell: { get: () => shell }, lay: { get: () => lay }, snap: { get: () => snap } });   // live (Object.assign would copy the values once)
+Object.assign(L, { setMode, setSnap, applyShell, toggleFold, drawSci, sheetTake, _start: go });
+})();

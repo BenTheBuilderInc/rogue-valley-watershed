@@ -318,6 +318,7 @@
     shield.hidden = false; cap.hidden = false; bar.hidden = false;
     drawBar(); ticks(); setPlayLabel();
     const b = $("flyplay"); if (b && b.focus) b.focus();
+    for (const m of R.marks) if (m.kind === "gauge" && m.id) badge("g", m.id);     // v2.8 badges: a flythrough past a gauge visits it
     return true;
   }
   function stop(quiet) {
@@ -846,15 +847,17 @@
   // (eq. 7); peak Cp = Cup x mass / flow (mg/L); passage to 10% of the peak Td = 2x10^6 / Cup s (eq. 19). Between the front
   // and the peak the strength rises linearly; after the peak it falls to 10% of the peak by the end of Td. In the first
   // 15 minutes the cloud is not yet mixed across the stream, so strengths there are held at the 15-minute value.
-  function plumeTrack(kg) {
-    const L = W.state.leaf; if (!L || !(kg > 0)) return null;
-    const g = 9.80665, cfs = 0.0283168; let i = L.start, t = 0, guard = 0, stop = "", edge = false; const pts = [], segT = [];
+  function plumeTrack(kg) { const L = W.state.leaf; return L ? plumeFrom(L.start, L.startF || 0, kg) : null; }
+  // v2.8: from any stream point (segment, fraction along it); the spill detective game uses it for its hidden source
+  function plumeFrom(seg, sf, kg) {
+    if (!(seg >= 0) || !(kg > 0)) return null;
+    const g = 9.80665, cfs = 0.0283168; let i = seg, t = 0, guard = 0, stop = "", edge = false; const pts = [], segT = [];
     while (i >= 0 && guard++ < 5000) {
       if (i >= NIN) { edge = true; break; }
       if (S.lake[i] >= 0) { stop = D.names[S.lake[i]]; break; }
       const Q = Math.max(W.state.Q[i], 0.01) * cfs, Qa = Math.max(D.q[i][0] || 0, 0.01) * cfs, Da = Math.max(S.da[i], 0.01) * 1e6;
       const Dpa = Math.pow(Da, 1.25) * Math.sqrt(g) / Qa, Qpa = Q / Qa, k = Math.pow(Dpa, 0.821) * Math.pow(Qpa, -0.465) * Q / Da;
-      const f0 = i === L.start ? (L.startF || 0) : 0; const T1 = t + S.len[i] * 1000 * (1 - f0) / (0.020 + 0.051 * k);
+      const f0 = i === seg ? (sf || 0) : 0; const T1 = t + S.len[i] * 1000 * (1 - f0) / (0.020 + 0.051 * k);
       const m = clamp(Math.ceil(S.len[i] * (1 - f0) / Math.max(span * 0.003, 0.02)), 1, 40);
       for (let j = pts.length ? 1 : 0; j <= m; j++) {
         const T = t + (T1 - t) * j / m; const [u, v] = W.pointOnSeg(i, f0 + (1 - f0) * j / m); const [x, z] = toXZ(u, v);
@@ -960,7 +963,7 @@
   const GC = { id: null, iv: null, by: null, err: false, seq: 0 };
   const visGauges = () => D.gauges.filter((g) => g.inShed && D.key !== "rogue" && g.u >= 0 && g.u <= 1 && g.v >= 0 && g.v <= 1);   // the ones engine.js labels on the map
   async function openGauge(id) {
-    const seq = ++GC.seq; Object.assign(GC, { id, iv: null, by: null, err: false });
+    const seq = ++GC.seq; Object.assign(GC, { id, iv: null, by: null, err: false }); badge("g", id);
     gchart.hidden = false; drawGauge(); const c = $("gcclose"); if (c && c.focus) c.focus();
     try {
       const [iv, dv] = await Promise.all([
@@ -1561,8 +1564,638 @@
     try { Promise.resolve(BL.src(`${BL.base}index.json`)).then((idx) => { if (idx) bldInit(idx); }).catch(() => { /* no buildings beside this page */ }); } catch (e) { /* fetch missing */ }
   }
 
-  // every frame: race, plume, tilt
-  W.HOOKS.frame.push((dt) => { raceFrame(dt); plumeFrame(dt); tiltFrame(); });
+  // =====================================================================================================================
+  // 14. v2.8 Play view and games (12 7 26). Mode contract with shell.js (step 10a): the shell sets
+  // document.documentElement.dataset.mode = standard|science|play and fires window "wsmode" {detail:{mode}}; the Play
+  // panel shows only in play mode. Without the shell (a 2.7.0-style page) the "Play" button sets mode=play itself.
+  // The panel groups the flythrough, the Explore tools, the buildings switch and seven games, each off until chosen:
+  // D1 guess the arrival (+ a daily challenge: same spot for everyone per Pacific-time day), D2 guess today's flow
+  // (live USGS), D3 fastest to the sea (best times on this device), D4 salmon run, D5 dam operator (what-if hook),
+  // D6 badges (this device), D7 spill detective (Jobson 1996, as the plume). EN/ES. Each says what is model, what is live.
+  // =====================================================================================================================
+  const GT = {
+    en: {
+      play: "Play", playT: "Play: games on the real watershed", ride: "Ride along", fly: "Fly along the leaf's route", flyNeed: "Drop a leaf first: tap a stream or search an address.",
+      explore: "Explore tools (race, what if, tours)", bld: (on) => `Buildings: ${on ? "on" : "off"}`, model: "Model estimate", live: "Live data",
+      noteM: "Times and flows come from this page's model. Its typical flows differ from 896 measured monthly means by a median factor of 1.52, so a time can be half or double the real one.",
+      d1: "Guess the arrival", d1I: (n) => `A leaf starts at the marked spot. How long until it reaches ${n}? The closer to the model's time, the more points.`,
+      daily: "Today's challenge", dailyN: (d) => `Same spot for everyone on ${d} (Pacific time).`, rand: "Random spot", guess: "Your guess", lock: "Lock in my guess",
+      d1R: (m, g, s) => `Model time: ${m}. Your guess: ${g}. Score ${s} of 100.`, d1S: "100 points if exact; none if off by 4 times or more.", best: (s) => `Your best today: ${s}`, noSpot: "Pick a spot first.", flyR: "Fly along this route",
+      d1L: "Live part: the model starts from today's USGS readings when they load.", fail: "That spot did not work; try another.",
+      d2: "Guess today's flow", d2I: "Guess the flow at a USGS gauge right now, then reveal the live reading.", gauge: "Gauge", normal: (q) => `Normal for today (USGS daily median): ${q}`,
+      reveal: "Reveal the live reading", d2R: (q, at, g, s) => `USGS reading: ${q} (${at}). Your guess: ${g}. Score ${s} of 100.`, busy: "USGS is limiting requests just now. Try again in a minute.",
+      offline: "The live reading could not be loaded (offline?). Try again later.", fromLoad: "Reading from when this page loaded.", wait: "Reading USGS...",
+      d2F: "Live data: the answer is a measured USGS reading (provisional), not the model. 100 points if exact; none if off by 3 times or more.",
+      d3: "Fastest to the sea", d3I: (n) => `Drop leaves anywhere inside the circle. Which spot gets to ${n} fastest?`, d3Go: "Show today's circle", d3Pick: "Tap the map inside the circle.",
+      d3Out: "That spot is outside the circle.", d3Try: (t) => `This leaf: ${t}`, d3Best: (t) => `Your best: ${t}`, d3New: "New best!", stop: "Stop",
+      d3B: "Best times are kept on this device only; a shared leaderboard needs the score server, not built yet.",
+      d4: "Salmon run", d4I: (n) => `Swim a salmon up from ${n} to its spawning creek (green marker). At each fork pick a branch. Fast water, partial barriers, low and warm water cost energy; blocked barriers send you back.`,
+      sea: "the Pacific", edge: "where this map's river leaves the map", d4Go: "Start the run", d4New: "Another creek", d4Long: "Long run (past the removed dams)", d4T: (n) => `Spawning creek: ${n}`, energy: "Energy",
+      fork: "Which way upstream?", back: "Turn back downstream", dead: "Dead end: no way further up. Turn back.", block: (n) => `Blocked: ${n} stops fish. Back to the fork.`,
+      part: (n) => `Jumped ${n} (partly passable): extra effort.`, soft: (n) => `${n}: ODFW marks it as blocking fish, but salmon are mapped just above it, so it likely sits on a side creek; counted as partly passable here.`, lakeB: (n) => `${n}: in this game fish cannot pass the dam that makes this lake. Back to the fork.`,
+      warm: (c) => `Warm water (about ${c} in August, modeled): extra effort.`, low: "Shallow, low water: extra effort.", opened: (n, y) => `Swims past where ${n} stood: removed in ${y}, the river is open.`,
+      passed: (l) => `From the Pacific it already passed where ${l} stood (removed; the river is open).`, win: (e) => `Made it! Spawning with ${e}% energy left.`, lose: "Out of energy. The salmon did not make it this time.",
+      rem: (l) => `Opened for fish on this map (cyan markers, approximate sites): ${l}.`, remY: (n, y) => `${n} (removed ${y})`, fishH: "salmon mapped", unnamed: "unnamed creek", bar: "barrier", here: (n) => `At the top of ${n}.`,
+      d4N: "Barriers: ODFW fish passage barriers on this page (blocked or partly passable); ODFW matches them to the mapped stream within about 130 m, so a \"blocked\" one with salmon mapped just above it is counted as partly passable. Warm water: USFS NorWeST modeled August mean, not measured. Speeds and flows: model estimate. Dam removals: Oregon DEQ Rogue Basin plan (2011).",
+      d5: "Dam operator", d5I: (l, g) => `Choose how much ${l} releases each day. Keep the river at ${g} under flood flow and above the fish flow. 10 points a day in the safe band; a day over flood flow loses 10.`,
+      d5None: "Dam operator plays on the Rogue River and Applegate River pages (Lost Creek Lake and Applegate Lake).", storm: "Winter storm", summer: "Dry summer",
+      day: (k, n) => `Day ${k} of ${n}`, rel: "Release from the dam", run: "Run the day", inflow: "Flowing into the lake", full: (p) => `Lake ${p}% full`, atG: "At the gauge",
+      flood: "flood flow", fish: "fish flow", over: "Over flood flow!", under: "Below the fish flow.", ok: "In the safe band.", spill: "The lake is full: the extra spills over.",
+      empty: "The lake is empty: it can only pass what flows in.", score: (s) => `Score ${s} of 100.`, quit: "End the game",
+      d5N: (st, fl, ff, nw) => `Flood flow: NWS flood stage ${st} ft = ${fl} on the NWS rating (NOAA National Water Prediction Service, read Dec 7, 2026). Fish flow ${ff}: a game threshold, the lowest monthly mean at this gauge (USGS, ${nw}), not a legal flow. The storm, the dry summer and the starting lake level are game settings. Lake size: usable capacity listed on this page. Flows: model estimate from today's flows, worked out day by day as steady flows (no travel time).`,
+      d6: "Badges", pg: (n, m) => `Every watershed page: ${n} of ${m}`, gg: (n, m) => `Every gauge on this page: ${n} of ${m}`, gm: (n, m) => `Every game finished: ${n} of ${m}`,
+      d6H: "A gauge counts when you open its 7-day chart, fly past it, or play Guess today's flow there. Kept on this device only.", got: "earned", clr: "Clear my badges",
+      d7: "Spill detective", d7I: "Something spilled upstream and was detected at the purple marker. Tap the map where you think it started: each tap drops a leaf there and tells you if you are close.",
+      d7Go: "New case", d7C: (t, c) => `The peak passed the marker ${t} after the spill, at about ${c} (for 500 kg).`, never: "Water from there never passes the marker. Try a stream that flows to it.",
+      near: (t) => `Too close: from there the peak would reach the marker ${t} early. Go further upstream.`, far: (t) => `Too far: from there the peak would reach the marker ${t} late. Come downstream.`,
+      branch: "Right timing, wrong creek.", found: (n, s) => `Found it in ${n} ${n === 1 ? "try" : "tries"}! Score ${s} of 100.`, give: "Show the answer", was: "The spill started at the red marker.", tries: (n) => `Guesses: ${n}`,
+      d7N: "Spill timing: USGS method (Jobson, 1996), the same as the spill plume and the spill planner, from this page's model flows. Practice only; in a real spill call 911 and the Oregon Emergency Response System, 1-800-452-0311.",
+    },
+    es: {
+      play: "Jugar", playT: "Jugar: juegos en la cuenca real", ride: "Acompañar", fly: "Volar sobre la ruta de la hoja", flyNeed: "Primero suelta una hoja: toca un arroyo o busca una dirección.",
+      explore: "Herramientas de Explorar (carrera, ¿y si?, recorridos)", bld: (on) => `Edificios: ${on ? "sí" : "no"}`, model: "Estimación del modelo", live: "Datos en vivo",
+      noteM: "Los tiempos y caudales salen del modelo de esta página. Sus caudales típicos difieren de 896 medias mensuales medidas por un factor mediano de 1.52, así que un tiempo puede ser la mitad o el doble del real.",
+      d1: "Adivina la llegada", d1I: (n) => `Una hoja sale del punto marcado. ¿Cuánto tarda en llegar a ${n}? Cuanto más cerca del tiempo del modelo, más puntos.`,
+      daily: "Reto de hoy", dailyN: (d) => `El mismo punto para todos el ${d} (hora del Pacífico).`, rand: "Punto al azar", guess: "Tu respuesta", lock: "Confirmar mi respuesta",
+      d1R: (m, g, s) => `Tiempo del modelo: ${m}. Tu respuesta: ${g}. ${s} de 100 puntos.`, d1S: "100 puntos si aciertas; ninguno si fallas por 4 veces o más.", best: (s) => `Tu mejor de hoy: ${s}`, noSpot: "Primero elige un punto.", flyR: "Volar sobre esta ruta",
+      d1L: "Parte en vivo: el modelo parte de las lecturas del USGS de hoy cuando se cargan.", fail: "Ese punto no funcionó; prueba otro.",
+      d2: "Adivina el caudal de hoy", d2I: "Adivina el caudal en una estación del USGS ahora mismo y luego mira la lectura en vivo.", gauge: "Estación", normal: (q) => `Normal para hoy (mediana diaria del USGS): ${q}`,
+      reveal: "Ver la lectura en vivo", d2R: (q, at, g, s) => `Lectura del USGS: ${q} (${at}). Tu respuesta: ${g}. ${s} de 100 puntos.`, busy: "El USGS está limitando las consultas ahora. Intenta en un minuto.",
+      offline: "No se pudo cargar la lectura en vivo (¿sin conexión?). Intenta más tarde.", fromLoad: "Lectura de cuando se cargó la página.", wait: "Leyendo el USGS...",
+      d2F: "Datos en vivo: la respuesta es una lectura medida del USGS (provisional), no el modelo. 100 puntos si aciertas; ninguno si fallas por 3 veces o más.",
+      d3: "El más rápido al mar", d3I: (n) => `Suelta hojas donde quieras dentro del círculo. ¿Qué punto llega antes a ${n}?`, d3Go: "Mostrar el círculo de hoy", d3Pick: "Toca el mapa dentro del círculo.",
+      d3Out: "Ese punto está fuera del círculo.", d3Try: (t) => `Esta hoja: ${t}`, d3Best: (t) => `Tu mejor tiempo: ${t}`, d3New: "¡Nuevo récord!", stop: "Parar",
+      d3B: "Los mejores tiempos se guardan solo en este aparato; una tabla compartida necesita el servidor de puntos, aún no hecho.",
+      d4: "Carrera del salmón", d4I: (n) => `Lleva un salmón río arriba desde ${n} hasta su arroyo de desove (marca verde). En cada bifurcación elige un brazo. El agua rápida, las barreras parciales y el agua baja o tibia cuestan energía; las barreras que bloquean te hacen volver.`,
+      sea: "el Pacífico", edge: "donde el río de este mapa sale del mapa", d4Go: "Empezar", d4New: "Otro arroyo", d4Long: "Carrera larga (por las presas retiradas)", d4T: (n) => `Arroyo de desove: ${n}`, energy: "Energía",
+      fork: "¿Por dónde río arriba?", back: "Volver río abajo", dead: "Sin salida: no se puede subir más. Vuelve.", block: (n) => `Bloqueado: ${n} detiene a los peces. De vuelta a la bifurcación.`,
+      part: (n) => `Saltó ${n} (paso parcial): esfuerzo extra.`, soft: (n) => `${n}: ODFW la marca como barrera que bloquea, pero hay salmón registrado justo arriba, así que quizá está en un arroyo lateral; aquí cuenta como paso parcial.`, lakeB: (n) => `${n}: en este juego los peces no pueden pasar la presa de este lago. De vuelta a la bifurcación.`,
+      warm: (c) => `Agua tibia (unos ${c} en agosto, modelado): esfuerzo extra.`, low: "Agua baja y poco profunda: esfuerzo extra.", opened: (n, y) => `Pasa por donde estaba ${n}: retirada en ${y}, el río está abierto.`,
+      passed: (l) => `Desde el Pacífico ya pasó por donde estaban ${l} (retiradas; el río está abierto).`, win: (e) => `¡Lo logró! Desova con ${e}% de energía.`, lose: "Sin energía. Esta vez el salmón no llegó.",
+      rem: (l) => `Abiertas para los peces en este mapa (marcas celestes, sitios aproximados): ${l}.`, remY: (n, y) => `${n} (retirada en ${y})`, fishH: "salmón registrado", unnamed: "arroyo sin nombre", bar: "barrera", here: (n) => `En lo alto de ${n}.`,
+      d4N: "Barreras: barreras al paso de peces de ODFW en esta página (bloquean o paso parcial); ODFW las asigna al arroyo del mapa dentro de unos 130 m, así que una \"que bloquea\" con salmón registrado justo arriba cuenta como paso parcial. Agua tibia: media de agosto modelada por USFS NorWeST, no medida. Velocidades y caudales: estimación del modelo. Retiro de presas: plan de la cuenca del Rogue del DEQ de Oregón (2011).",
+      d5: "Operador de presa", d5I: (l, g) => `Elige cuánta agua suelta ${l} cada día. Mantén el río en ${g} bajo el caudal de inundación y sobre el caudal para peces. 10 puntos por día en la franja segura; un día sobre el caudal de inundación resta 10.`,
+      d5None: "El operador de presa se juega en las páginas del río Rogue y del río Applegate (Lost Creek Lake y Applegate Lake).", storm: "Tormenta de invierno", summer: "Verano seco",
+      day: (k, n) => `Día ${k} de ${n}`, rel: "Descarga de la presa", run: "Pasar el día", inflow: "Entra al lago", full: (p) => `Lago al ${p}%`, atG: "En la estación",
+      flood: "caudal de inundación", fish: "caudal para peces", over: "¡Sobre el caudal de inundación!", under: "Bajo el caudal para peces.", ok: "En la franja segura.", spill: "El lago está lleno: el exceso se derrama.",
+      empty: "El lago está vacío: solo puede pasar lo que entra.", score: (s) => `${s} de 100 puntos.`, quit: "Terminar el juego",
+      d5N: (st, fl, ff, nw) => `Caudal de inundación: etapa de inundación del NWS ${st} pies = ${fl} según la curva del NWS (NOAA National Water Prediction Service, leído el 7 dic 2026). Caudal para peces ${ff}: un umbral del juego, la media mensual más baja en esta estación (USGS, ${nw}), no un caudal legal. La tormenta, el verano seco y el nivel inicial del lago son ajustes del juego. Tamaño del lago: capacidad útil que lista esta página. Caudales: estimación del modelo a partir de los de hoy, calculados día por día como caudales estables (sin tiempo de viaje).`,
+      d6: "Insignias", pg: (n, m) => `Todas las páginas de cuencas: ${n} de ${m}`, gg: (n, m) => `Todas las estaciones de esta página: ${n} de ${m}`, gm: (n, m) => `Todos los juegos terminados: ${n} de ${m}`,
+      d6H: "Una estación cuenta cuando abres su gráfica de 7 días, vuelas junto a ella o juegas Adivina el caudal allí. Se guarda solo en este aparato.", got: "ganada", clr: "Borrar mis insignias",
+      d7: "Detective de derrames", d7I: "Algo se derramó río arriba y se detectó en la marca morada. Toca el mapa donde crees que empezó: cada toque suelta una hoja allí y te dice si estás cerca.",
+      d7Go: "Nuevo caso", d7C: (t, c) => `El pico pasó por la marca ${t} después del derrame, con unos ${c} (para 500 kg).`, never: "El agua de ahí nunca pasa por la marca. Prueba un arroyo que llegue a ella.",
+      near: (t) => `Muy cerca: desde ahí el pico llegaría a la marca ${t} antes. Sube más.`, far: (t) => `Muy lejos: desde ahí el pico llegaría a la marca ${t} después. Baja.`,
+      branch: "Tiempo correcto, arroyo equivocado.", found: (n, s) => `¡Encontrado en ${n} ${n === 1 ? "intento" : "intentos"}! ${s} de 100 puntos.`, give: "Ver la respuesta", was: "El derrame empezó en la marca roja.", tries: (n) => `Intentos: ${n}`,
+      d7N: "Tiempos del derrame: método del USGS (Jobson, 1996), el mismo de la pluma y del planificador de derrames, con los caudales del modelo de esta página. Solo práctica; en un derrame real llama al 911 y al Oregon Emergency Response System, 1-800-452-0311.",
+    },
+  };
+  const Y = () => GT[lang];
+  const GM = { now: null, reader: null, active: "", seq: 0 };          // now / reader: injectable for tests (date, USGS reader)
+  // ---- storage on this device (junk-safe) ----
+  const store = {
+    get(k, d) { try { const s = localStorage.getItem(k); if (s === null) return d; const v = JSON.parse(s); return v && typeof v === "object" && !Array.isArray(v) ? v : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  };
+  // ---- seeds: FNV-1a hash of a string, mulberry32 generator; the day is the Pacific-time date (the same for everyone) ----
+  function hash32(s) { let h = 2166136261 >>> 0; s = String(s); for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function pacDay(d) {
+    d = d || GM.now || new Date();
+    try { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d); const g = (t) => (p.find((x) => x.type === t) || {}).value; return `${g("year")}-${g("month")}-${g("day")}`; }
+    catch (e) { return new Date(d.getTime() - 8 * 36e5).toISOString().slice(0, 10); }
+  }
+  // stream spots: in-map, not a lake, inside the watershed line; picked by length so long rivers get their share
+  let CAND = null;
+  function cands() {
+    if (CAND) return CAND; const c = []; let tot = 0;
+    for (let i = 0; i < NIN; i++) {
+      if (S.lake[i] >= 0) continue; const [a, b] = W.segPts(i); if (b - a < 2) continue;
+      const [u, v] = W.pointOnSeg(i, 0.5); if (W.insideBoundary && !W.insideBoundary(u, v)) continue;
+      tot += S.len[i]; c.push([i, tot]);
+    }
+    return (CAND = { c, tot });
+  }
+  function spotFrom(seed, ok) {
+    const r = rng(hash32(seed)), C = cands(); if (!C.c.length) return null;
+    for (let k = 0; k < 500; k++) {
+      const x = r() * C.tot; let lo = 0, hi = C.c.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C.c[m][1] < x) lo = m + 1; else hi = m; }
+      const i = C.c[lo][0], f = 0.2 + 0.6 * r(); if (ok && !ok(i, f)) continue;
+      const [u, v] = W.pointOnSeg(i, f); if (W.insideBoundary && !W.insideBoundary(u, v)) continue;
+      const [lon, lat] = W.uvToLonLat(u, v); return { seg: i, f, u, v, lon, lat };
+    }
+    return null;
+  }
+  // closeness score: 100 at the answer, falling with the log of the ratio, 0 at a factor `fac` or more off
+  const logScore = (g, t, fac) => (g > 0 && t > 0 && isFinite(g) && isFinite(t)) ? Math.round(100 * Math.max(0, 1 - Math.abs(Math.log(g / t)) / Math.log(fac))) : 0;
+  // time to the sea (or the end of the last milestone) for a dropped leaf: travel() + the overland part, as the address card
+  function arrival(L) {
+    if (!L) return null; const tr = W.travel(L.start, L.startF), last = tr.ms.length ? tr.ms[tr.ms.length - 1] : null;
+    if (last) return { t: last.t + W.ovSec(L), label: last.label };
+    const p = W.leafPoints(); return p && p.length ? { t: p[p.length - 1].t, label: "" } : null;
+  }
+  const seaName = () => place(D.milestones.length ? D.milestones[D.milestones.length - 1].label : D.name);
+  const gDots = [];
+  function gDot(color, u, v, k) { const d = makeDot(color); const [x, z] = toXZ(u, v); d.position.copy(toWorld(x, z, span * 0.006)); if (k) d.scale.multiplyScalar(k); gDots.push(d); return d; }
+  function gUndot(d) { if (!d) return; W.scene.remove(d); if (d.material) { if (d.material.map) d.material.map.dispose(); d.material.dispose(); } const k = gDots.indexOf(d); if (k >= 0) gDots.splice(k, 1); }
+  const tSlider = (v) => 1800 * Math.pow(86400 * 60 / 1800, v / 1000);          // 30 min .. 60 days, log scale
+  const tSliderInv = (t) => clamp(Math.round(1000 * Math.log(t / 1800) / Math.log(86400 * 60 / 1800)), 0, 1000);
+  const noteBox = (kind, txt) => `<p class="small gnote"><b>${esc(kind === "live" ? Y().live : Y().model)}:</b> ${esc(txt)}</p>`;
+
+  // ---- D6 badges (first, so every game can award them); safe to call at any time ----
+  const PAGES = ["ashland", "wagner", "bear", "rogue", "applegate", "illinois", "littlebutte", "evans"];
+  const GAMES = ["d1", "d2", "d3", "d4", "d5", "d7"];
+  function bget() { let b = null; try { b = JSON.parse(localStorage.getItem("wsBadges") || "{}"); } catch (e) { b = {}; } if (!b || typeof b !== "object" || Array.isArray(b)) b = {}; for (const k of ["g", "p", "d"]) if (!b[k] || typeof b[k] !== "object" || Array.isArray(b[k])) b[k] = {}; return b; }
+  function badge(kind, id) {
+    try {
+      if (!/^[gpd]$/.test(kind) || !id) return false; const b = bget(); if (b[kind][id]) return false;
+      b[kind][id] = 1; localStorage.setItem("wsBadges", JSON.stringify(b)); if (typeof gRedraw === "function") gRedraw("gd-d6"); return true;
+    } catch (e) { return false; }
+  }
+  function badgeCounts() {
+    const b = bget(), ids = [...new Set(D.gauges.map((g) => g.id))];
+    return { pages: [PAGES.filter((k) => b.p[k]).length, PAGES.length], gauges: [ids.filter((k) => b.g[k]).length, ids.length], games: [GAMES.filter((k) => b.d[k]).length, GAMES.length] };
+  }
+  if (D.key) badge("p", D.key);
+  const d6HTML = () => { const t = Y(), c = badgeCounts(); const li = (lab, [n, m]) => `<li>${esc(lab(n, m))}${n >= m ? ` · <b>${esc(t.got)}</b>` : ""}</li>`;
+    return `<ul>${li(t.pg, c.pages)}${li(t.gg, c.gauges)}${li(t.gm, c.games)}</ul><p class="small">${esc(t.d6H)}</p><div class="row"><button type="button" id="gbclr" class="mini">${esc(t.clr)}</button></div>`; };
+  function d6Wire() { const b = $("gbclr"); if (b) b.addEventListener("click", () => { try { localStorage.removeItem("wsBadges"); } catch (e) { /* storage blocked */ } if (D.key) badge("p", D.key); gRedraw("gd-d6"); }); }
+
+  // ---- D1 guess the arrival, and the daily challenge ----
+  const G1 = { spot: null, daily: false, guess: 7 * 3600, res: null, dot: null };
+  const dailySpot = (day) => spotFrom(`d1|${D.key}|${day || pacDay()}`);
+  function d1Pick(daily, seed) {
+    gStopAll("d1"); gUndot(G1.dot); G1.res = null; G1.daily = !!daily;
+    G1.spot = daily ? dailySpot() : spotFrom(`r|${D.key}|${seed === undefined ? Date.now() + Math.random() : seed}`);
+    if (G1.spot) { G1.dot = gDot("#7CFC00", G1.spot.u, G1.spot.v); try { W.flyTo([G1.spot.u, G1.spot.v]); } catch (e) { /* camera */ } }
+    return G1.spot;
+  }
+  function d1Lock(guess) {
+    const t = Y(); if (!G1.spot) return null; if (guess > 0) G1.guess = guess;
+    GM.quiet = true; try { W.dropLeaf(G1.spot.u, G1.spot.v, G1.daily ? t.daily : t.rand); } finally { GM.quiet = false; } const a = arrival(W.state.leaf);
+    if (!a || !(a.t > 0)) { G1.res = { err: t.fail }; return G1.res; }
+    const s = logScore(G1.guess, a.t, 4); G1.res = { t: a.t, label: a.label, g: G1.guess, s };
+    if (G1.daily) { const day = pacDay(), all = store.get("wsDaily", {}); const k = `${day}|${D.key}`; if (!(all[k] >= s)) { all[k] = s; for (const x of Object.keys(all)) if (x.slice(0, 10) < day.slice(0, 8)) delete all[x]; store.set("wsDaily", all); } }
+    gUndot(G1.dot); G1.dot = null; badge("d", "d1"); return G1.res;
+  }
+  const d1HTML = () => { const t = Y(), r = G1.res, best = store.get("wsDaily", {})[`${pacDay()}|${D.key}`];
+    return `<p class="small">${esc(t.d1I(seaName()))}</p><div class="row"><button type="button" id="g1day">${esc(t.daily)}</button><button type="button" id="g1rnd">${esc(t.rand)}</button></div>
+      ${G1.spot && G1.daily ? `<p class="small">${esc(t.dailyN(pacDay()))}</p>` : ""}${best >= 0 ? `<p class="small">${esc(t.best(best))}</p>` : ""}
+      ${G1.spot && !r ? `<label for="g1t">${esc(t.guess)}: <output id="g1o">${esc(W.fmtT(G1.guess))}</output></label><input type="range" id="g1t" min="0" max="1000" step="1" value="${tSliderInv(G1.guess)}"><div class="row"><button type="button" id="g1lock">${esc(t.lock)}</button></div>` : ""}
+      ${r ? (r.err ? `<p role="status">${esc(r.err)}</p>` : `<p role="status"><b>${esc(t.d1R(W.fmtT(r.t), W.fmtT(r.g), r.s))}</b></p><div class="row"><button type="button" id="g1fly">${esc(t.flyR)}</button></div>`) : ""}
+      <p class="small">${esc(t.d1S)}</p>${noteBox("model", t.noteM)}${noteBox("live", t.d1L)}`; };
+  function d1Wire() {
+    const a = $("g1day"); if (!a) return;
+    a.addEventListener("click", () => { d1Pick(true); gRedraw("gd-d1"); }); $("g1rnd").addEventListener("click", () => { d1Pick(false); gRedraw("gd-d1"); });
+    const sl = $("g1t"); if (sl) sl.addEventListener("input", (e) => { G1.guess = tSlider(+e.target.value); const o = $("g1o"); if (o) o.textContent = W.fmtT(G1.guess); });
+    const lk = $("g1lock"); if (lk) lk.addEventListener("click", () => { d1Lock(); gRedraw("gd-d1"); });
+    const fl = $("g1fly"); if (fl) fl.addEventListener("click", () => { openG(false); start(); });
+  }
+
+  // ---- D2 guess today's flow at a gauge (live USGS reading, fetched only when revealed) ----
+  const G2 = { id: null, guess: 0, res: null, busy: false };
+  const g2Gauges = () => D.gauges.filter((g) => g.inShed || (g.seg >= 0 && g.u >= 0 && g.u <= 1 && g.v >= 0 && g.v <= 1));
+  const g2Def = () => { const gs = g2Gauges(); return (gs.find((g) => g.id === "14361500") || gs[0] || D.gauges[0] || {}).id; };
+  const medToday = (G) => G && G.p50 ? G.p50[Math.min(W.doy(), G.p50.length - 1)] : NaN;
+  async function d2Reveal() {
+    const t = Y(), G = D.gauges.find((g) => g.id === G2.id); if (!G || !(G2.guess > 0)) return null;
+    const seq = ++GM.seq; G2.busy = true; let q = NaN, at = null, note = "", err = "";
+    try {
+      const rd = GM.reader || ((id) => W.usgsLatest([id], "00060"));
+      const r = await rd(G.id); const x = r && r[G.id]; if (x && x.v >= 0) { q = x.v; at = x.at; }
+      else throw new Error("no reading");
+    } catch (e) {
+      const live = W.state.live && W.state.live[G.id];
+      if (/429/.test(String(e && e.message))) err = t.busy;
+      else if (live > 0 && !W.state.past) { q = live; at = W.state.liveAt && W.state.liveAt[G.id]; note = t.fromLoad; }
+      else err = t.offline;
+    }
+    if (seq !== GM.seq) return null;
+    G2.busy = false;
+    G2.res = err ? { err } : { q, at, note, g: G2.guess, s: logScore(G2.guess, q, 3) };
+    if (!err) { badge("g", G.id); badge("d", "d2"); }
+    return G2.res;
+  }
+  const d2HTML = () => { const t = Y(); if (!G2.id) G2.id = g2Def(); const G = D.gauges.find((g) => g.id === G2.id); const md = medToday(G);
+    if (!(G2.guess > 0)) G2.guess = md > 0 ? md : 100; const lo = (md > 0 ? md : 100) / 20; const r = G2.res;
+    const sv = clamp(Math.round(500 + 500 * Math.log(G2.guess / (lo * 20)) / Math.log(20)), 0, 1000);
+    return `<p class="small">${esc(t.d2I)}</p><label for="g2g">${esc(t.gauge)}</label><select id="g2g">${g2Gauges().map((g) => `<option value="${esc(g.id)}"${g.id === G2.id ? " selected" : ""}>${esc(g.name.replace(/, (OR|CA)$/, ""))}</option>`).join("")}</select>
+      ${md > 0 ? `<p class="small">${esc(t.normal(W.UN.q(md)))}</p>` : ""}
+      <label for="g2q">${esc(t.guess)}: <output id="g2o">${esc(W.UN.q(G2.guess))}</output></label><input type="range" id="g2q" min="0" max="1000" step="1" value="${sv}" data-lo="${lo}">
+      <div class="row"><button type="button" id="g2go"${G2.busy ? " disabled" : ""}>${esc(G2.busy ? t.wait : t.reveal)}</button></div>
+      ${r ? (r.err ? `<p role="status">${esc(r.err)}</p>` : `<p role="status"><b>${esc(t.d2R(W.UN.q(r.q), r.at ? W.fmtWhen(new Date(r.at)) : "", W.UN.q(r.g), r.s))}</b>${r.note ? ` <span class="small">${esc(r.note)}</span>` : ""}</p>`) : ""}
+      ${noteBox("live", t.d2F)}`; };
+  function d2Wire() {
+    const s = $("g2g"); if (!s) return;
+    s.addEventListener("change", (e) => { G2.id = e.target.value; G2.guess = 0; G2.res = null; gRedraw("gd-d2"); });
+    $("g2q").addEventListener("input", (e) => { const lo = +e.target.dataset.lo || 5; G2.guess = +(lo * Math.pow(400, +e.target.value / 1000)).toPrecision(3); const o = $("g2o"); if (o) o.textContent = W.UN.q(G2.guess); });
+    $("g2go").addEventListener("click", async () => { G2.busy = true; gRedraw("gd-d2"); await d2Reveal(); G2.busy = false; gRedraw("gd-d2"); });
+  }
+
+  // ---- D3 fastest to the sea from inside today's circle ----
+  const G3 = { on: false, area: null, ring: null, tries: [], msg: "" };
+  function d3Area(day) {
+    const sp = spotFrom(`d3|${D.key}|${day || pacDay()}`); if (!sp) return null;
+    return { u: sp.u, v: sp.v, r: clamp(span * 0.05, 0.8, 5), day: day || pacDay() };
+  }
+  const inArea = (A, u, v) => !!A && Math.hypot((u - A.u) * D.wkm, (v - A.v) * D.hkm) <= A.r;
+  const d3Key = (A) => `${A.day}|${D.key}`;
+  function d3Best(A) { const b = store.get("wsFast", {})[d3Key(A)]; return b && b.t > 0 ? b : null; }
+  function d3Record(A, t, lat, lon) {      // keeps the lower time; returns true when it is a new best
+    if (!(t > 0)) return false; const all = store.get("wsFast", {}), k = d3Key(A), b = all[k];
+    if (b && b.t > 0 && b.t <= t) return false; all[k] = { t, lat: +(+lat).toFixed(5), lon: +(+lon).toFixed(5) }; store.set("wsFast", all); return true;
+  }
+  function d3Start() {
+    gStopAll("d3"); d3Stop(); G3.area = d3Area(); if (!G3.area) return false; G3.on = true; G3.tries = []; G3.msg = Y().d3Pick; GM.active = "d3";
+    const n = 72, pos = new Float32Array(n * 3), [cx, cz] = toXZ(G3.area.u, G3.area.v);
+    for (let k = 0; k < n; k++) { const a = 2 * Math.PI * k / n, x = cx + G3.area.r * Math.cos(a), z = cz + G3.area.r * Math.sin(a); pos.set([x, groundTop(x, z) + span * 0.003, z], k * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    G3.ring = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true })); G3.ring.renderOrder = 28; W.scene.add(G3.ring);
+    try { W.flyTo([G3.area.u, G3.area.v]); } catch (e) { /* camera */ }
+    return true;
+  }
+  function d3Stop() { if (G3.ring) { W.scene.remove(G3.ring); G3.ring.geometry.dispose(); G3.ring.material.dispose(); G3.ring = null; } G3.on = false; if (GM.active === "d3") GM.active = ""; }
+  function d3Drop() {
+    const L = W.state.leaf, t = Y(); if (!G3.on || !L) return null;
+    if (!inArea(G3.area, L.u0, L.v0)) { G3.msg = t.d3Out; gRedraw("gd-d3"); return { out: true }; }
+    const a = arrival(L); if (!a) return null; const nb = d3Record(G3.area, a.t, L.lat !== undefined ? L.lat : W.uvToLonLat(L.u0, L.v0)[1], L.lon !== undefined ? L.lon : W.uvToLonLat(L.u0, L.v0)[0]);
+    G3.tries.push(a.t); G3.msg = `${t.d3Try(W.fmtT(a.t))}${nb ? " · " + t.d3New : ""}`; badge("d", "d3"); gRedraw("gd-d3"); return { t: a.t, best: nb };
+  }
+  W.HOOKS.drop.push(() => { if (GM.quiet) return; if (GM.active === "d3") d3Drop(); else if (GM.active === "d7") d7Guess(); });
+  const d3HTML = () => { const t = Y(), b = G3.area ? d3Best(G3.area) : d3Best(d3Area() || { day: pacDay() });
+    return `<p class="small">${esc(t.d3I(seaName()))}</p><div class="row"><button type="button" id="g3go">${esc(t.d3Go)}</button>${G3.on ? `<button type="button" id="g3stop">${esc(t.stop)}</button>` : ""}</div>
+      ${G3.msg ? `<p role="status">${esc(G3.msg)}</p>` : ""}${b ? `<p><b>${esc(t.d3Best(W.fmtT(b.t)))}</b></p>` : ""}<p class="small">${esc(t.d3B)}</p>${noteBox("model", t.noteM)}`; };
+  function d3Wire() { const a = $("g3go"); if (!a) return; a.addEventListener("click", () => { d3Start(); gRedraw("gd-d3"); if (narrow()) openG(false); }); const s = $("g3stop"); if (s) s.addEventListener("click", () => { d3Stop(); G3.msg = ""; gRedraw("gd-d3"); }); }
+
+  // ---- D4 salmon run: upstream from this map's outlet along the real network ----
+  // Energy units: km of easy swimming. A segment costs len x (1 + (V / 3 ft/s)^2) x warm x low, where warm = 1.3 at a
+  // NorWeST August mean of 16 °C or more and 1.8 at 20 °C or more, low = 1.5 under 10 cfs; a partly passable barrier 3 more;
+  // swimming back down costs a fifth. Blocked barriers and lakes (dams) send the fish back. Budget: 1.5 x the direct path + 5.
+  // ODFW barriers are matched to the mapped stream within about 130 m, so a culvert on a side creek can land on the river
+  // it crosses near: a "blocked" barrier with salmon mapped (ODFW) on the streams just above it counts as partly passable.
+  const TWB = D.tw ? Uint8Array.from(atob(D.tw), (c) => c.charCodeAt(0)) : null;
+  const twAt = (i) => TWB && TWB[2 * i] ? TWB[2 * i] / 10 : 0;
+  const OUTSEG = (() => { let o = -1; for (let i = 0; i < NIN; i++) if ((S.dn[i] < 0 || S.dn[i] >= NIN) && (o < 0 || S.da[i] > S.da[o])) o = i; return o; })();
+  const upIn = (i) => topo().ups[i].filter((j) => j < NIN);
+  const BARS = new Map(); for (const b of D.barriers || []) if (b[2] < NIN) { if (!BARS.has(b[2])) BARS.set(b[2], []); BARS.get(b[2]).push(b); }
+  // removed Rogue main-stem dams (Oregon DEQ, Rogue Basin Water Quality Status and Action Plan, Sept 2011, p. 36: "Savage
+  // Rapids Dam removal was completed in 2009 and Gold Ray Dam was removed in 2010"); approximate sites, snapped to the river
+  const REMOVED = [{ n: "Gold Ray Dam", y: 2010, lat: 42.436, lon: -122.990 }, { n: "Savage Rapids Dam", y: 2009, lat: 42.4201, lon: -123.2295 }];
+  const PASSED = { bear: [0, 1], ashland: [0, 1], wagner: [0, 1], littlebutte: [0, 1], evans: [1] };     // pages whose outlet lies upstream of them
+  const remSeg = REMOVED.map((r) => {
+    const [u, v] = W.lonlatToUV(r.lon, r.lat); if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return -1;
+    let best = -1, bd = 1.5; for (let i = 0; i < NIN; i++) { if (S.o && S.o[i] < 5) continue; const [a, b] = W.segPts(i); for (let k = a; k < b; k++) { const d = Math.hypot((W.XY[2 * k] - u) * D.wkm, (W.XY[2 * k + 1] - v) * D.hkm); if (d < bd) { bd = d; best = i; } } }
+    return best;
+  });
+  function barFrac(i, b) { let bf = 0.5, bd = Infinity; for (let k = 0; k <= 20; k++) { const [u, v] = W.pointOnSeg(i, k / 20); const d = Math.hypot(u - b[0], v - b[1]); if (d < bd) { bd = d; bf = k / 20; } } return bf; }
+  function segCost(i) {
+    const V = Math.max(W.state.V[i] || 0, 0), q = W.state.Q[i], tw = twAt(i);
+    return S.len[i] * (1 + (V / 3) * (V / 3)) * (tw >= 20 ? 1.8 : tw >= 16 ? 1.3 : 1) * (q < 10 ? 1.5 : 1);
+  }
+  // what entering segment i (from below) does: cost to the top, or to a blocking barrier / the lake's dam and back
+  function segPass(i) {
+    if (S.lake[i] >= 0) return { block: true, lake: D.names[S.lake[i]] || "", cost: 0, f: 1 };
+    const bs = BARS.get(i) || []; let cost = segCost(i); const part = [];
+    let blk = null, bf = 0; for (const b of bs) { if (blocks(i, b)) { const f = barFrac(i, b); if (!blk || f > bf) { blk = b; bf = f; } } }
+    for (const b of bs) if (!blocks(i, b) && (!blk || barFrac(i, b) > bf)) { cost += 3; part.push(b); }
+    if (blk) { const up = segCost(i) * (1 - bf); return { block: true, bar: blk, f: bf, cost: up * 1.2 + part.length * 3 }; }
+    return { block: false, cost, part };
+  }
+  const blocks = (i, b) => !!b[3] && !(S.fish && salmonMask() && upIn(i).some((j) => S.fish[j] & salmonMask()));
+  const salmonMask = () => { const fn = D.fishNames || []; let m = 0; ["Fall Chinook", "Spring Chinook", "Coho"].forEach((n) => { const k = fn.indexOf(n); if (k >= 0) m |= 1 << k; }); return m; };
+  function pathDown(i) { const p = []; let g = 0; while (i >= 0 && i < NIN && g++ < 5000) { p.push(i); if (i === OUTSEG) return p; i = S.dn[i]; } return null; }
+  let TGTS = null, LONG = [];
+  function salTargets() {          // tops of the mapped salmon range (or headwaters) reachable from the outlet with no full block or lake
+    if (TGTS) return TGTS; const m = salmonMask(), out = [];
+    const clear = (p) => p.every((j) => S.lake[j] < 0 && !(BARS.get(j) || []).some((b) => blocks(j, b)));
+    for (let i = 0; i < NIN; i++) {
+      if (S.lake[i] >= 0) continue; const has = S.fish && m ? (S.fish[i] & m) : 1; if (!has) continue;
+      const ups = upIn(i); if (S.fish && m ? ups.some((j) => S.fish[j] & m) : ups.length) continue;
+      const p = pathDown(i); if (!p || p.length < 3 || !clear(p)) continue;
+      if (p.filter((j) => upIn(j).length > 1).length < 1) continue; out.push(i);
+    }
+    // keep the runs to at most 30 real choices (the whole Rogue has runs of 100 forks and more), when there are such runs
+    const forks = (i) => pathDown(i).filter((j) => j !== i && ways(j).length > 1).length, short = out.filter((i) => forks(i) <= 30);
+    // long runs: the few with the fewest forks among those that pass a removed dam (Rogue page), offered as "Long run"
+    LONG = out.filter((i) => pathDown(i).some((j) => remSeg.includes(j))).sort((a, b) => forks(a) - forks(b)).slice(0, 6);
+    return (TGTS = short.length ? short : out);
+  }
+  const SAL = { on: false, seg: -1, tgt: -1, E: 0, E0: 0, log: [], over: false, won: false, anim: [], fish: null, tdot: null, opened: new Set() };
+  const salLong = () => { salTargets(); return LONG; };
+  function salStart(seed, long) {
+    gStopAll("d4"); salStop(); const ts = long && salLong().length ? salLong() : salTargets(); if (!ts.length || OUTSEG < 0) return false;
+    const r = rng(hash32(`d4|${D.key}|${seed === undefined ? Date.now() + Math.random() : seed}`)); const tgt = ts[Math.floor(r() * ts.length)];
+    const p = pathDown(tgt); let c = 0; for (const j of p) c += segPass(j).cost;
+    Object.assign(SAL, { on: true, seg: OUTSEG, tgt, E0: 1.5 * c + 5, log: [], keep: [], over: false, won: false, anim: [], opened: new Set(), path: p });
+    SAL.E = SAL.E0; const first = segPass(OUTSEG); SAL.E -= first.cost; salNote(OUTSEG, first);
+    SAL.fish = makeFish(); salAnim(OUTSEG, 1, 0); salOn();
+    const t = Y(), pl = (PASSED[D.key] || []).map((k) => REMOVED[k].n);
+    if (pl.length) SAL.log.unshift(t.passed(pl.join(lang === "es" ? " y " : " and ")));
+    const [u, v] = W.pointOnSeg(tgt, 0.5); SAL.tdot = gDot("#3ddc84", u, v, 1.2);
+    SAL.rdots = remSeg.map((i, k) => { if (i < 0) return null; const [a, b] = W.lonlatToUV(REMOVED[k].lon, REMOVED[k].lat); return gDot("#35e0ff", a, b, 0.8); }).filter(Boolean);
+    GM.active = "d4"; salCheck(); return true;
+  }
+  function salNote(i, ps) {
+    const t = Y(); const k = remSeg.indexOf(i); if (k >= 0 && !SAL.opened.has(k)) { SAL.opened.add(k); SAL.keep.push(t.opened(REMOVED[k].n, REMOVED[k].y)); }
+    const lp = (x) => { if (SAL.log[SAL.log.length - 1] !== x) SAL.log.push(x); };     // no repeats in a row
+    for (const b of ps.part || []) lp(b[3] ? t.soft(b[5] || b[4] || t.bar) : t.part(b[5] || b[4] || t.bar));
+    const tw = twAt(i); if (tw >= 16) lp(t.warm(W.US ? `${Math.round(tw * 1.8 + 32)} °F` : `${tw.toFixed(1)} °C`));
+    if (W.state.Q[i] < 10) lp(t.low);
+    SAL.log = SAL.log.slice(-6);
+  }
+  // the ways up from a fork: only branches with salmon mapped (ODFW) in them or above, when any has; else every branch
+  let FUP = null;
+  function fishUp() {
+    if (FUP) return FUP; const m = salmonMask(); FUP = new Uint8Array(NIN);
+    if (!S.fish || !m) { FUP.fill(1); return FUP; }
+    for (const i of topo().ord) if (i < NIN) { if (S.fish[i] & m) FUP[i] = 1; const d = S.dn[i]; if (FUP[i] && d >= 0 && d < NIN) FUP[d] = 1; }
+    return FUP;
+  }
+  const ways = (i) => { const u = upIn(i), f = fishUp(), w = u.filter((j) => f[j]); return w.length ? w : u; };
+  const salChoices = () => SAL.on && !SAL.over ? ways(SAL.seg) : [];
+  function salChoose(j) {        // swim up branch j from the fork at the top of SAL.seg
+    if (!SAL.on || SAL.over || !ways(SAL.seg).includes(j)) return null; const t = Y(), ps = segPass(j);
+    if (ps.block) {
+      SAL.E -= ps.cost; SAL.log.push(ps.lake !== undefined ? t.lakeB(place(ps.lake)) : t.block(ps.bar[5] || ps.bar[4] || t.bar)); salAnim(j, 1, ps.f); salAnim(j, ps.f, 1);
+    } else { SAL.E -= ps.cost; SAL.seg = j; salNote(j, ps); salAnim(j, 1, 0); salOn(); }
+    return salCheck();
+  }
+  function salBack() {
+    if (!SAL.on || SAL.over || SAL.seg === OUTSEG) return null;
+    let g = 0; do { const i = SAL.seg; SAL.E -= 0.2 * segCost(i); salAnim(i, 0, 1); SAL.seg = S.dn[i]; } while (SAL.seg !== OUTSEG && ways(SAL.seg).length === 1 && SAL.E > 0 && g++ < 5000);
+    return salCheck();
+  }
+  // no choice to make: keep swimming up the only way (stops at the target, a fork, a headwater, a block ahead or no energy)
+  // a long reach also pauses after a seventh of the energy, so a wrong branch can still be left in time
+  function salOn() {
+    let g = 0; const e0 = SAL.E;
+    while (SAL.seg !== SAL.tgt && SAL.E > 0 && ways(SAL.seg).length === 1 && e0 - SAL.E < SAL.E0 / 7 && g++ < 5000) {
+      const j = ways(SAL.seg)[0], ps = segPass(j); if (ps.block) break;
+      SAL.E -= ps.cost; SAL.seg = j; salNote(j, ps); salAnim(j, 1, 0);
+    }
+  }
+  function salCheck() {
+    if (SAL.seg === SAL.tgt && SAL.E > 0) { SAL.over = true; SAL.won = true; SAL.log.push(Y().win(salPct())); badge("d", "d4"); }
+    else if (SAL.E <= 0) { SAL.E = 0; SAL.over = true; SAL.log.push(Y().lose); }
+    else if (!upIn(SAL.seg).length) SAL.log.push(Y().dead);
+    SAL.log = SAL.log.slice(-6); gRedraw("gd-d4"); return { seg: SAL.seg, E: SAL.E, over: SAL.over, won: SAL.won };
+  }
+  const salPct = () => Math.max(0, Math.round(100 * SAL.E / Math.max(SAL.E0, 1e-9)));
+  function salStop() { gUndot(SAL.tdot); SAL.tdot = null; for (const d of SAL.rdots || []) gUndot(d); SAL.rdots = []; if (SAL.fish) { W.scene.remove(SAL.fish); SAL.fish.material.map.dispose(); SAL.fish.material.dispose(); SAL.fish = null; } SAL.on = false; SAL.anim = []; if (GM.active === "d4") GM.active = ""; }
+  function makeFish() {
+    const c = document.createElement("canvas"); c.width = 96; c.height = 48; const g = c.getContext("2d");
+    if (g) { g.fillStyle = "#ff6f61"; g.strokeStyle = "#111"; g.lineWidth = 4; g.beginPath(); g.ellipse ? g.ellipse(42, 24, 30, 13, 0, 0, 2 * Math.PI) : g.arc(42, 24, 16, 0, 2 * Math.PI); g.moveTo(70, 24); g.lineTo(92, 8); g.lineTo(92, 40); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(22, 20, 3.5, 0, 2 * Math.PI); g.fill(); }
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    m.renderOrder = 31; const k = Math.max(W.leafSprite.scale.x * 1.1, span * 0.014); m.scale.set(k, k / 2, 1); W.scene.add(m); return m;
+  }
+  function salAnim(i, f0, f1) { SAL.anim.push({ i, f0, f1, t: 0, dur: clamp(S.len[i] / Math.max(span * 0.02, 0.05), 0.4, 2.5) * (reduceMotion ? 2 : 1) }); }
+  function salFrame(dt) {
+    if (!SAL.on || !SAL.fish || !SAL.anim.length) return; const a = SAL.anim[0]; a.t += dt;
+    const f = a.f0 + (a.f1 - a.f0) * clamp(a.t / a.dur, 0, 1); const [u, v] = W.pointOnSeg(a.i, f); const [x, z] = toXZ(u, v);
+    SAL.fish.position.copy(toWorld(x, z, span * 0.007));
+    if (a.t >= a.dur) { SAL.anim.shift(); if (!SAL.anim.length) gRedraw("gd-d4"); }
+  }
+  const segName = (i) => place(D.names[S.n[i]] || Y().unnamed);
+  const d4HTML = () => { const t = Y(), m = salmonMask(); const startN = OUTSEG >= 0 && S.dn[OUTSEG] < 0 ? t.sea : t.edge;
+    let body = `<p class="small">${esc(t.d4I(startN))}</p><div class="row"><button type="button" id="g4go">${esc(SAL.on ? t.d4New : t.d4Go)}</button>${salLong().length ? `<button type="button" id="g4long">${esc(t.d4Long)}</button>` : ""}${SAL.on ? `<button type="button" id="g4stop">${esc(t.stop)}</button>` : ""}</div>`;
+    if (SAL.on) {
+      const pct = salPct(), busy = SAL.anim.length > 0;
+      const rl = remSeg.map((i, k) => i >= 0 ? t.remY(REMOVED[k].n, REMOVED[k].y) : "").filter(Boolean);
+      if (rl.length) body += `<p class="small">${esc(t.rem(rl.join("; ")))}</p>`;
+      body += `<p><b>${esc(t.d4T(segName(SAL.tgt)))}</b></p><label for="g4e">${esc(t.energy)}: ${pct}%</label><meter id="g4e" min="0" max="100" low="25" high="60" optimum="100" value="${pct}" style="inline-size:100%"></meter>
+        <p class="small">${esc(t.here(segName(SAL.seg)))}</p><ul class="small">${SAL.keep.concat(SAL.log).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+      if (!SAL.over) {
+        const ch = salChoices();
+        body += `<p><b>${esc(t.fork)}</b></p><div class="opts">${ch.map((j) => `<button type="button" data-sal="${j}"${busy ? " disabled" : ""}>${esc(segName(j))} · ${esc(W.UN.q(W.state.Q[j]))}${S.fish && m && S.fish[j] & m ? ` · ${esc(t.fishH)}` : ""}</button>`).join("")}
+          ${SAL.seg !== OUTSEG ? `<button type="button" id="g4back"${busy ? " disabled" : ""}>${esc(t.back)}</button>` : ""}</div>`;
+      }
+    }
+    return body + noteBox("model", t.noteM) + `<p class="small">${esc(t.d4N)}</p>`; };
+  function d4Wire() {
+    const a = $("g4go"); if (!a) return; a.addEventListener("click", () => { salStart(); gRedraw("gd-d4"); });
+    const lg = $("g4long"); if (lg) lg.addEventListener("click", () => { salStart(undefined, true); gRedraw("gd-d4"); });
+    const s = $("g4stop"); if (s) s.addEventListener("click", () => { salStop(); gRedraw("gd-d4"); });
+    const box = $("gd-d4"); if (box) box.querySelectorAll("button[data-sal]").forEach((b) => b.addEventListener("click", () => salChoose(+b.dataset.sal)));
+    const bk = $("g4back"); if (bk) bk.addEventListener("click", salBack);
+  }
+
+  // ---- D5 dam operator: a dam's daily release through a storm or a dry summer (what-if hook) ----
+  // Flood flows from NOAA NWPS (read 12 7 26): GRAO3 Rogue River at Grants Pass (USGS 14361500): flood stage (minor) 20 ft,
+  // 58,510 cfs; ARWO3 Applegate River near Wilderville (14369500): 13 ft, 19,320 cfs. Lake sizes: usable capacity in this
+  // page's conditions list (Lost Creek 315,000 af, Applegate 75,200 af). Fish flow: game threshold, the lowest monthly normal.
+  const DAMOP = [{ lake: "Lost Creek Lake", res: "Lost Creek", g: "14361500", lid: "GRAO3", stage: 20, flood: 58510 }, { lake: "Applegate Lake", res: "Applegate", g: "14369500", lid: "ARWO3", stage: 13, flood: 19320 }];
+  const AFD = 1.98347;          // acre-feet in 1 cfs for a day
+  function damSetup() {
+    for (const o of DAMOP) {
+      const dm = DAMS.find((x) => x.name === o.lake), G = D.gauges.find((g) => g.id === o.g); if (!dm || !G || !(G.seg >= 0) || G.seg >= NIN) continue;
+      let j = dm.out, k = 0, ok = false; while (j >= 0 && k++ < 5000) { if (j === G.seg) { ok = true; break; } j = S.dn[j]; } if (!ok) continue;
+      const rs = ((D.conditions || {}).res || []).find((r) => r.name === o.res); if (!rs || !(rs.usable > 0)) continue;
+      const set = new Set(dm.segs), inS = []; for (let i = 0; i < S.dn.length; i++) if (!set.has(i) && set.has(S.dn[i])) inS.push(i);
+      const nm = (G.n || G.q || []).slice(1, 13).filter((x) => x > 0);     // [annual, Jan..Dec], as engine.js reads g.n[month]
+      return Object.assign({}, o, { dm, G, cap: rs.usable, inS, fish: nm.length ? Math.min(...nm) : 0, nw: G.n ? G.nw || "1991-2020" : "NHDPlus EROM" });
+    }
+    return null;
+  }
+  // gauge flow with no release (A) and the lake's inflow (I) for weather factors f; the release adds to A one for one
+  function damMeasure(P, f) {
+    Object.assign(WI, { storm: f.storm || 1, melt: 1, dry: f.dry || 1, rel: { [P.dm.name]: 0 } }); W.refresh();
+    let I = 0; for (const i of P.inS) I += W.state.Q[i]; return { A: W.state.Q[P.G.seg], I };
+  }
+  function damPlan(P, kind) {
+    const saved = { storm: WI.storm, melt: WI.melt, dry: WI.dry, rel: Object.assign({}, WI.rel) }; const days = [];
+    try {
+      if (kind === "storm") {
+        const SH = [1, 1.6, 3, 5, 7, 4.5, 2.5, 1.5], m1 = damMeasure(P, { storm: 1 }), m2 = damMeasure(P, { storm: 2 });
+        const a = m2.A - m1.A, i = m2.I - m1.I, F = P.flood;       // linear in the storm factor
+        let s = Math.min((1.2 * F - m1.A - m1.I) / Math.max(a + i, 1e-6), (0.85 * F - m1.A) / Math.max(a, 1e-6)) + 1;
+        s = clamp(s, 1, 60);
+        for (const x of SH) { const m = damMeasure(P, { storm: Math.max(1, 1 + (s - 1) * x / 7) }); days.push({ A: m.A, I: m.I, f: Math.max(1, 1 + (s - 1) * x / 7) }); }
+        return { kind, days, S0: 0.5 * P.cap, cap: P.cap, flood: P.flood, fish: P.fish, k: 0, S: 0.5 * P.cap, pts: 0, log: [] };
+      }
+      const m1 = damMeasure(P, { dry: 1 }); const d = clamp(0.7 * P.fish / Math.max(m1.A + m1.I, 1e-6), 0.05, 1);
+      const m = damMeasure(P, { dry: d }); for (let k = 0; k < 8; k++) days.push({ A: m.A, I: m.I, f: d });
+      let need = 0; for (const x of days) need += Math.max(0, P.fish * 1.05 - x.A - x.I) * AFD;
+      const S0 = Math.min(P.cap, 1.25 * need + 0.02 * P.cap);
+      return { kind, days, S0, cap: P.cap, flood: P.flood, fish: P.fish, k: 0, S: S0, pts: 0, log: [] };
+    } finally { Object.assign(WI, saved); W.refresh(); }
+  }
+  // one day: release r (cfs) from the lake; the lake cannot go below empty or above full (the extra spills)
+  function damDay(st, r) {
+    if (st.k >= st.days.length) return null; const d = st.days[st.k]; let rel = Math.max(0, +r || 0), note = "";
+    const avail = st.S + d.I * AFD;
+    if (rel * AFD > avail) { rel = avail / AFD; note = "empty"; }
+    let S1 = avail - rel * AFD; if (S1 > st.cap) { rel += (S1 - st.cap) / AFD; S1 = st.cap; note = "spill"; }
+    const q = d.A + rel, band = q >= st.flood ? "over" : q < st.fish ? "under" : "ok", p = band === "ok" ? 10 : band === "over" ? -10 : 0;
+    st.S = S1; st.pts += p; const rec = { k: st.k, rel, q, I: d.I, band, note, S: S1 }; st.log.push(rec); st.k++;
+    return rec;
+  }
+  const damScore = (st) => Math.max(0, Math.round(100 * st.pts / (10 * st.days.length)));
+  const G5 = { P: undefined, st: null, rel: 0, saved: null };
+  function d5Start(kind) {
+    gStopAll("d5");
+    if (G5.P === undefined) G5.P = damSetup(); if (!G5.P) return false;
+    if (!G5.saved) G5.saved = { storm: WI.storm, melt: WI.melt, dry: WI.dry, rel: Object.assign({}, WI.rel) };
+    G5.st = damPlan(G5.P, kind); G5.rel = Math.round(G5.st.days[0].I); d5Show(); return true;
+  }
+  function d5Show() {      // the map shows the day's what-if flows with the chosen release (orange WHAT IF banner)
+    const st = G5.st; if (!st) return; const d = st.days[Math.min(st.k, st.days.length - 1)];
+    Object.assign(WI, { storm: st.kind === "storm" ? d.f : 1, melt: 1, dry: st.kind === "storm" ? 1 : d.f, rel: { [G5.P.dm.name]: Math.round(G5.rel) } }); W.refresh(); drawWIBan();
+  }
+  function d5Run(r) { const st = G5.st; if (!st) return null; const rec = damDay(st, r === undefined ? G5.rel : r); if (st.k >= st.days.length) badge("d", "d5"); else d5Show(); return rec; }
+  function d5End() { if (G5.saved) { Object.assign(WI, G5.saved); G5.saved = null; W.refresh(); drawWIBan(); } G5.st = null; }
+  const d5HTML = () => { const t = Y(); if (G5.P === undefined) G5.P = damSetup(); const P = G5.P;
+    if (!P) return `<p class="small">${esc(t.d5None)}</p>`;
+    const gN = P.G.name.replace(/, (OR|CA)$/, ""), st = G5.st;
+    let h = `<p class="small">${esc(t.d5I(place(P.lake), gN))}</p><div class="row"><button type="button" data-d5="storm">${esc(t.storm)}</button><button type="button" data-d5="summer">${esc(t.summer)}</button>${st ? `<button type="button" id="g5end">${esc(t.quit)}</button>` : ""}</div>`;
+    if (st) {
+      const last = st.log[st.log.length - 1], done = st.k >= st.days.length, d = st.days[Math.min(st.k, st.days.length - 1)];
+      h += `<p class="small">${esc(t.flood)} ${esc(W.UN.q(st.flood))} · ${esc(t.fish)} ${esc(W.UN.q(st.fish))} · ${esc(t.full(Math.round(100 * st.S / st.cap)))}</p>`;
+      if (last) h += `<p role="status">${esc(t.day(last.k + 1, st.days.length))}: ${esc(t.atG)} ${esc(W.UN.q(last.q))} · <b>${esc(last.band === "over" ? t.over : last.band === "under" ? t.under : t.ok)}</b>${last.note ? ` ${esc(last.note === "spill" ? t.spill : t.empty)}` : ""}</p>`;
+      if (!done) { const hi = Math.max(5 * d.I, st.flood * 0.6, 100);
+        h += `<p><b>${esc(t.day(st.k + 1, st.days.length))}</b> · ${esc(t.inflow)} ${esc(W.UN.q(d.I))}</p><label for="g5r">${esc(t.rel)}: <output id="g5o">${esc(W.UN.q(G5.rel))}</output></label>
+          <input type="range" id="g5r" min="0" max="${Math.round(hi)}" step="${Math.max(1, Math.round(hi / 400))}" value="${Math.round(G5.rel)}"><div class="row"><button type="button" id="g5run">${esc(t.run)}</button></div>`; }
+      else h += `<p><b>${esc(t.score(damScore(st)))}</b></p>`;
+    }
+    return h + noteBox("model", t.noteM) + `<p class="small">${esc(t.d5N(P.stage, W.UN.q(P.flood), W.UN.q(P.fish), P.nw))}</p>`; };
+  function d5Wire() {
+    const box = $("gd-d5"); if (!box) return;
+    box.querySelectorAll("button[data-d5]").forEach((b) => b.addEventListener("click", () => { d5Start(b.dataset.d5); gRedraw("gd-d5"); }));
+    const e = $("g5end"); if (e) e.addEventListener("click", () => { d5End(); gRedraw("gd-d5"); });
+    const r = $("g5r"); if (r) r.addEventListener("input", (ev) => { G5.rel = +ev.target.value; const o = $("g5o"); if (o) o.textContent = W.UN.q(G5.rel); });
+    if (r) r.addEventListener("change", d5Show);
+    const run = $("g5run"); if (run) run.addEventListener("click", () => { d5Run(); gRedraw("gd-d5"); });
+  }
+
+  // ---- D7 spill detective: find a hidden spill upstream of a detection point ----
+  const G7 = { on: false, src: null, det: null, obs: 0, cp: 0, n: 0, msg: "", found: false, dots: [], ddot: null, sdot: null };
+  const KG7 = 500;
+  function d7Case(seed) {       // source spot and the detection point: at least 3 h of peak travel and 2 forks below the source
+    const r = rng(hash32(`d7|${D.key}|${seed === undefined ? Date.now() + Math.random() : seed}`));
+    for (let k = 0; k < 60; k++) {
+      const sp = spotFrom(`d7s|${r()}`); if (!sp) return null; const tr = plumeFrom(sp.seg, sp.f, KG7); if (!tr || tr.segT.length < 3) continue;
+      let forks = 0, det = null;
+      for (let j = 1; j < tr.segT.length; j++) { const st = tr.segT[j]; if (upIn(st.seg).length > 1) forks++; if (forks >= 2 && st.T1 >= 3 * 3600 && S.lake[st.seg] < 0) { det = st; break; } }
+      if (!det) continue;
+      const p = tr.pts.filter((x) => x.seg === det.seg); const cp = p.length ? p[p.length - 1].cp : 0;
+      const [u, v] = W.pointOnSeg(det.seg, 1); return { src: sp, det: { seg: det.seg, u, v }, obs: det.T1, cp };
+    }
+    return null;
+  }
+  function d7Start(seed) {
+    gStopAll("d7"); d7Stop(); const c = d7Case(seed); if (!c) return false;
+    Object.assign(G7, { on: true, src: c.src, det: c.det, obs: c.obs, cp: c.cp, n: 0, msg: "", found: false });
+    G7.ddot = gDot("#b04dff", c.det.u, c.det.v, 1.2); GM.active = "d7"; try { W.flyTo([c.det.u, c.det.v]); } catch (e) { /* camera */ } return true;
+  }
+  function d7Stop() { for (const d of G7.dots) gUndot(d); G7.dots = []; gUndot(G7.ddot); gUndot(G7.sdot); G7.ddot = G7.sdot = null; G7.on = false; if (GM.active === "d7") GM.active = ""; }
+  const onLine = (a, b) => { let i = a, g = 0; while (i >= 0 && g++ < 5000) { if (i === b) return true; i = S.dn[i]; } return false; };   // b is a or below it
+  // judge a guess at (seg, f): never (does not reach the marker), near / far (peak early / late), branch, or found
+  function d7Judge(seg, f) {
+    if (!onLine(seg, G7.det.seg)) return { k: "never" };
+    const tr = plumeFrom(seg, f, KG7); const st = tr && tr.segT.find((x) => x.seg === G7.det.seg); if (!st) return { k: "never" };
+    const dT = st.T1 - G7.obs, same = seg === G7.src.seg, line = onLine(seg, G7.src.seg) || onLine(G7.src.seg, seg);
+    if (same || (line && Math.abs(dT) <= Math.max(0.06 * G7.obs, 1200))) return { k: "found", dT };
+    if (!line && Math.abs(dT) <= Math.max(0.1 * G7.obs, 1800)) return { k: "branch", dT };
+    return { k: dT < 0 ? "near" : "far", dT };
+  }
+  const d7Pts = (n) => Math.max(10, 100 - 15 * (n - 1));
+  function d7Guess() {
+    const L = W.state.leaf, t = Y(); if (!G7.on || G7.found || !L) return null;
+    G7.n++; const j = d7Judge(L.start, L.startF || 0); G7.dots.push(gDot("#cfd8dc", L.u0, L.v0, 0.7));
+    G7.msg = j.k === "never" ? t.never : j.k === "near" ? t.near(W.fmtT(-j.dT)) : j.k === "far" ? t.far(W.fmtT(j.dT)) : j.k === "branch" ? t.branch : t.found(G7.n, d7Pts(G7.n));
+    if (j.k === "found") { G7.found = true; d7Reveal(); badge("d", "d7"); }
+    gRedraw("gd-d7"); return j;
+  }
+  function d7Reveal() { if (!G7.src || G7.sdot) return; G7.sdot = gDot("#ff3b30", G7.src.u, G7.src.v, 1.1); }
+  const d7HTML = () => { const t = Y();
+    return `<p class="small">${esc(t.d7I)}</p><div class="row"><button type="button" id="g7go">${esc(t.d7Go)}</button>${G7.on && !G7.found ? `<button type="button" id="g7give">${esc(t.give)}</button>` : ""}${G7.on ? `<button type="button" id="g7stop">${esc(t.stop)}</button>` : ""}</div>
+      ${G7.on ? `<p><b>${esc(t.d7C(W.fmtT(G7.obs), mgL(G7.cp)))}</b></p><p class="small">${esc(t.tries(G7.n))}</p>` : ""}${G7.msg ? `<p role="status">${esc(G7.msg)}</p>` : ""}${G7.sdot && !G7.found ? `<p class="small">${esc(t.was)}</p>` : ""}
+      ${noteBox("model", t.noteM)}<p class="small">${esc(t.d7N)}</p>`; };
+  function d7Wire() {
+    const a = $("g7go"); if (!a) return; a.addEventListener("click", () => { d7Start(); gRedraw("gd-d7"); if (narrow()) openG(false); });
+    const g = $("g7give"); if (g) g.addEventListener("click", () => { d7Reveal(); G7.msg = Y().was; gRedraw("gd-d7"); });
+    const s = $("g7stop"); if (s) s.addEventListener("click", () => { d7Stop(); G7.msg = ""; gRedraw("gd-d7"); });
+  }
+
+  // ---- the Play panel and the mode (shell.js contract) ----
+  const css4 = document.createElement("style");
+  css4.textContent = `
+    #gpanel { position: absolute; inset: .6rem .6rem auto auto; inline-size: min(24rem, calc(100% - 1.2rem)); max-block-size: calc(100% - 1.2rem); overflow: auto; z-index: 4; }
+    #gpanel details { border-block-start: 1px solid var(--line); padding-block: .2rem; } #gpanel summary { font-weight: 600; }
+    #gpanel label { display: block; margin-block-start: .4rem; } #gpanel input[type=range], #gpanel select { inline-size: 100%; }
+    #gpanel .opts button { display: block; inline-size: 100%; text-align: start; margin-block-start: .3rem; min-block-size: 2.4rem; }
+    #gpanel ul { margin: .3rem 0; padding-inline-start: 1.2rem; } #gpanel .gnote { border-inline-start: 3px solid #f4a51c; padding-inline-start: .4rem; }
+    body.flying #gpanel { display: none !important; }
+    @media (max-width: 40em) { #gpanel { position: fixed; inset: auto 0 0 0; inline-size: auto; max-block-size: 70vh; border-radius: .9rem .9rem 0 0; z-index: 6; } }`;
+  document.head.appendChild(css4);
+  const gbtn = mkEl("button", "gbtn"); gbtn.type = "button"; gbtn.setAttribute("aria-expanded", "false"); gbtn.setAttribute("aria-controls", "gpanel");
+  if (xbtn.parentNode) xbtn.parentNode.insertBefore(gbtn, xbtn);
+  const gp = mkEl("aside", "gpanel", "box"); gp.hidden = true; stage.appendChild(gp);
+  const DE = document.documentElement || {};
+  const MODE = { shell: false };
+  const dsMode = () => (DE.dataset && DE.dataset.mode) || "";
+  const shellOn = () => MODE.shell || !!(DE.dataset && DE.dataset.shell);
+  function setMode(m) {          // ask for a mode: through the shell when it is there, else set it here and tell everyone
+    if (window.__shell && typeof window.__shell.setMode === "function") { try { window.__shell.setMode(m); return; } catch (e) { /* fall through */ } }
+    if (DE.dataset) DE.dataset.mode = m;
+    try { window.dispatchEvent(new CustomEvent("wsmode", { detail: { mode: m, from: "play" } })); } catch (e) { onMode(m); }
+  }
+  // with the shell, its view switch is the way into Play: the Play button only reopens the panel while in play mode
+  function onMode(m) { gbtn.hidden = shellOn() && m !== "play"; if (m === "play") openG(true, true); else { openG(false, true); gStopAll(); } }
+  // stop every game but one (all when none is named): markers, circle, salmon, the dam game's what-if flows, tap routing
+  function gStopAll(keep) {
+    if (keep !== "d1") { gUndot(G1.dot); G1.dot = null; G1.spot = null; G1.res = null; }
+    if (keep !== "d3") d3Stop(); if (keep !== "d4") salStop(); if (keep !== "d5") d5End(); if (keep !== "d7") d7Stop();
+    if (!keep) GM.active = "";
+  }
+  window.addEventListener("wsmode", (e) => { const d = (e && e.detail) || {}; if (d.from !== "play") MODE.shell = true; onMode(d.mode || dsMode()); });
+  // phone bottom sheet: sit above the shell's view switch (#shdock) when it is docked at the bottom of the screen
+  function dockPad() {
+    const d = $("shdock"); let pad = "";
+    if (narrow() && d && !d.hidden && d.getBoundingClientRect) { const r = d.getBoundingClientRect(), h = window.innerHeight || 0; if (r.height > 0 && h && r.bottom >= h - 2) pad = `${Math.max(0, Math.round(h - r.top))}px`; }
+    gp.style.bottom = pad;
+  }
+  window.addEventListener("resize", () => { if (!gp.hidden) dockPad(); });
+  window.addEventListener("wsshell", () => { if (!gp.hidden) dockPad(); });
+  function openG(open, fromMode) {
+    gp.hidden = !open; gbtn.setAttribute("aria-expanded", String(open)); if (open) dockPad();
+    if (open) { if (!xp.hidden) openX(false); const p = $("panel"); if (p && !p.hidden) { p.hidden = true; if (ptog) ptog.setAttribute("aria-expanded", "false"); } drawG(); const c = $("gclose"); if (c && c.focus && !fromMode) c.focus(); }
+    // no shell: opening the panel is entering Play; closing it only hides it (a game in progress keeps its map pieces)
+    if (!fromMode && open && !shellOn() && DE.dataset && dsMode() !== "play") setMode("play");
+  }
+  gbtn.addEventListener("click", () => { if (gp.hidden && shellOn() && dsMode() !== "play") setMode("play"); else openG(gp.hidden); });
+  if (ptog) ptog.addEventListener("click", () => { if (!gp.hidden) { gp.hidden = true; gbtn.setAttribute("aria-expanded", "false"); } });
+  xbtn.addEventListener("click", () => { if (!gp.hidden) { gp.hidden = true; gbtn.setAttribute("aria-expanded", "false"); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !F && !gp.hidden) openG(false); });
+  const GSEC = [["gd-d1", "d1", d1HTML, d1Wire], ["gd-d2", "d2", d2HTML, d2Wire], ["gd-d3", "d3", d3HTML, d3Wire], ["gd-d4", "d4", d4HTML, d4Wire], ["gd-d5", "d5", d5HTML, d5Wire], ["gd-d7", "d7", d7HTML, d7Wire], ["gd-d6", "d6", d6HTML, d6Wire]];
+  const GOPEN = new Set();
+  function drawG() {
+    gbtn.textContent = Y().play;
+    if (gp.hidden) return;
+    gp.querySelectorAll("details").forEach((d) => { if (d.open) GOPEN.add(d.id); else GOPEN.delete(d.id); });
+    const t = Y(), bl = $("showbuildings");
+    gp.setAttribute("aria-label", t.playT);
+    gp.innerHTML = `<div class="panelhead"><h2>${esc(t.playT)}</h2><button type="button" id="gclose">${esc(X().close)}</button></div>
+      <div class="row"><button type="button" id="glang" lang="${lang === "en" ? "es" : "en"}">${esc(X().langB)}</button></div><p class="small">${esc(X().offNote)}</p>
+      <details id="gd-ride"${GOPEN.has("gd-ride") ? " open" : ""}><summary>${esc(t.ride)}</summary><div class="opts"><button type="button" id="gfly">${esc(t.fly)}</button><button type="button" id="gexp">${esc(t.explore)}</button>${bl ? `<button type="button" id="gbld" aria-pressed="${!!bl.checked}">${esc(t.bld(!!bl.checked))}</button>` : ""}</div><p class="small" id="gridemsg" role="status"></p></details>` +
+      GSEC.map(([id, k, html]) => `<details id="${id}"${GOPEN.has(id) ? " open" : ""}><summary>${esc(t[k])}</summary><div class="gbody">${html()}</div></details>`).join("");
+    $("gclose").addEventListener("click", () => { openG(false); if (gbtn.focus) gbtn.focus(); });
+    $("glang").addEventListener("click", () => { setLang(lang === "en" ? "es" : "en"); const b = $("glang"); if (b && b.focus) b.focus(); });
+    $("gfly").addEventListener("click", () => { if (!W.state.leaf) { const m = $("gridemsg"); if (m) m.textContent = t.flyNeed; return; } openG(false); start(); });
+    $("gexp").addEventListener("click", () => { openG(false); openX(true); });
+    const gb = $("gbld"); if (gb && bl) gb.addEventListener("click", () => { bl.checked = !bl.checked; try { bl.dispatchEvent(new Event("change")); } catch (e) { /* old browser */ } drawG(); });
+    for (const [, , , wire] of GSEC) wire();
+  }
+  // redraw one game's section in place (keeps the rest of the panel, and the scroll position)
+  function gRedraw(id) {
+    if (gp.hidden) return; const sec = GSEC.find((s) => s[0] === id); const el = $(id); if (!sec || !el || !el.querySelector) { drawG(); return; }
+    const b = el.querySelector(".gbody"); if (!b) { drawG(); return; } b.innerHTML = sec[2](); sec[3]();
+  }
+  LANGF.push(drawG);
+  drawG();
+  // no shell after load: a 2.7.0-style page; the Play button sets mode=play itself (above). Shell already there: follow it.
+  if (dsMode() === "play") openG(true, true);
+
+  // every frame: race, plume, tilt, salmon
+  W.HOOKS.frame.push((dt) => { raceFrame(dt); plumeFrame(dt); tiltFrame(); salFrame(dt); });
   drawX();
 
   window.__play = { parseLink, makeLink, restore, buildRoute, camAt, leafAt, groundTop, groundY, start, stop, activeMark, title, sub, markW,
@@ -1573,5 +2206,9 @@
     pctRank, flowClass, dayStats, gaugeSummary, gaugeAt, openGauge, visGauges, GC,
     addrInfo, get addr() { return AC; }, tiltOffsets, TL, tiltFrame,
     buildTours, tourOpen, tourAnswer, tourNext, tourEnd, highPoint, get tour() { return TR; },
+    games: { GM, MODE, onMode, setMode, openG, drawG, get panel() { return gp; }, hash32, rng, pacDay, spotFrom, cands, logScore, arrival, store, plumeFrom,
+      G1, dailySpot, d1Pick, d1Lock, G2, d2Reveal, g2Def, medToday, G3, d3Area, inArea, d3Start, d3Stop, d3Drop, d3Best, d3Record,
+      SAL, OUTSEG, upIn, segCost, segPass, salTargets, salStart, salChoose, salBack, salStop, salChoices, ways, salFrame, pathDown, twAt, blocks, remSeg, REMOVED, PASSED, BARS, salLong, gStopAll,
+      G5, damSetup, damPlan, damDay, damScore, d5Start, d5Run, d5End, AFD, G7, d7Case, d7Start, d7Stop, d7Judge, d7Guess, d7Pts, onLine, badge, bget, badgeCounts, PAGES, GAMES },
     bld: { BL, HX, meshH, decodeTile, prepTile, buildTile, readyTris, roofTris, roofPoint, insideRing, ringArea, pmUV, init: bldInit, update: bldUpdate, build: bldBuild, frame: bldFrame, stats: bldStats, pick: bldPick, select: bldSelect, deselect: bldDeselect, info: bldInfo, roofDrop } };
 })();

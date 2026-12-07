@@ -18,7 +18,7 @@ PAGES = {
 SHORT = {"ashland": "Ashland", "wagner": "Wagner", "bear": "Bear", "rogue": "Rogue", "applegate": "Applegate", "illinois": "Illinois", "littlebutte": "Little Butte", "evans": "Evans"}
 NEW_1130 = {"Applegate River", "Illinois River", "Little Butte Creek", "Evans Creek"}     # pages first made 11 30 26
 fname = lambda name: f"Watershed {name} {'11 30 26' if name in NEW_1130 else DATE}.html"
-VERSION = "2.7.0, 12 7 26"           # also in src/extras.js, make_archive.py and CITATION.cff
+VERSION = "2.8.0, 12 7 26"           # also in src/extras.js, make_archive.py and CITATION.cff
 METHODS_NAME = "Watershed methods 11 30 26.html"
 GUIDES_NAME, GUIDES_ES_NAME = "Watershed guides 11 30 26.html", "Watershed guides Spanish 11 30 26.html"
 REF_NAME = "Watershed reference 12 1 26.html"     # build_reference.py
@@ -63,14 +63,41 @@ def main():
         out = ROOT / fname(name)
         out.write_text(html, encoding="utf-8")
         print(f"wrote {out.name} {out.stat().st_size/1e6:.2f} MB")
-    # v2.7: play.js (flythrough, shareable links and later add-ons) is a side file next to the pages, loaded with
-    # <script src="play.js" defer>; a page opened without it works as before, with those features hidden
-    if (SRC / "play.js").exists():
-        (ROOT / "play.js").write_text(slim((SRC / "play.js").read_text(encoding="utf-8")), encoding="utf-8")
-        print(f"wrote play.js {(ROOT / 'play.js').stat().st_size/1e3:.1f} KB")
+    write_side_files(methods)
     copy_buildings()
     import build_reference             # the shared reference page (v2.1)
     build_reference.main()
+
+# v2.7 play.js, v2.8 shell.js + shell.css: side files next to the pages, loaded with <script src="..." defer> and
+# <link rel="stylesheet" href="shell.css">; a page opened without them works as before, with those features hidden.
+# .js files are slimmed like the inline code; shell.js gets the monthly-flow accuracy numbers from the methods page.
+SIDE_FILES = ("play.js", "shell.js", "shell.css")
+
+def methods_accuracy(methods):
+    """v2.8: the monthly-flow check quoted in the methods page's version history (newest entry first), for shell.js's
+    Science view and Standard note: {"n", "medErr", "within2", "ver", "what"}, or None if the sentence is not found."""
+    import re
+    txt = re.sub(r"<[^>]+>", "", methods)
+    pats = [r"(?P<v>\d+\.\d+\.\d+), [A-Z][a-z]{2} \d+, \d{4}:.*?the (?P<n>[\d,]+) measured monthly means give the same median error \((?P<e>\d+)%\) and share within a factor of 2 \((?P<w>[\d.]+)%\)",
+            r"(?P<v>\d+\.\d+\.\d+), [A-Z][a-z]{2} \d+, \d{4}:.*?Against (?P<n>[\d,]+) measured monthly means \((?P<what>[^)]*)\).*?median error \d+% before, (?P<e>\d+)% after; within a factor of 2: [\d.]+% before, (?P<w>[\d.]+)% after"]
+    hits = [m for p in pats for m in [re.search(p, txt)] if m]
+    if not hits: return None
+    m = min(hits, key=lambda m: m.start("n"))            # the newest history entry that states it
+    what = next((h.group("what") for h in hits if "what" in h.groupdict() and h.group("what")), "")
+    return {"n": int(m.group("n").replace(",", "")), "medErr": int(m.group("e")), "within2": float(m.group("w")), "ver": m.group("v"), "what": what}
+
+def write_side_files(methods):
+    for name in SIDE_FILES:
+        src = SRC / name
+        if not src.exists(): continue
+        text = src.read_text(encoding="utf-8")
+        if name == "shell.js":
+            acc = methods_accuracy(methods)
+            if acc is None: print("WARNING shell.js: monthly-flow accuracy not found in methods.html; Science shows the page's own checks only")
+            text = text.replace("/*{{ACC}}*/null", json.dumps(acc))
+        if name.endswith(".js"): text = slim(text)
+        (ROOT / name).write_text(text, encoding="utf-8")
+        print(f"wrote {name} {(ROOT / name).stat().st_size/1e3:.1f} KB")
 
 def copy_buildings():
     """v2.7 buildings: build/buildings/<key>/ (fetch_buildings.py tiles) -> buildings/<key>/ next to the pages, read by

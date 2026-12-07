@@ -27,12 +27,15 @@
 //    address, not after a tap; distance and time to the sea match travel(); nearest gauge; FEMA link. P7 tilt: zero at the
 //    starting pose, bounded; the camera keeps its distance from the target. P8 tours: 3 to 5 per page, English and Spanish
 //    text without undefined/NaN, three distinct options with the right one marked right, the flow mode restored at the end.
+// v2.8 Play view and games (12 7 26): G0 mode contract, G1 daily seeds + D1, D2 live flow guess, D3 fastest, D4 salmon run,
+//    D5 dam operator, D6 badges, D7 spill detective: see tests/js/test_games.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import fc from "fast-check";
 import { loadEngine } from "./load_engine.mjs";
 import { samplePoints } from "./time_engine.mjs";
+import { gameChecks } from "./test_games.mjs";
 
 const root = process.argv[2];
 const KEYS = (process.argv[3] || "ashland,wagner,bear,rogue,applegate,illinois,littlebutte,evans").split(",");
@@ -498,6 +501,8 @@ if (!fs.existsSync(PLAY)) {
       E.ctx.matchMedia = mm0;
     })();
     B.BL.on = false; B.update(); B.BL.on = true;
+    // v2.8 Play view and games (12 7 26): tests/js/test_games.mjs
+    await gameChecks({ key, E, P, api, D, check, assert, words, pts });
   }
 }
 if (process.env.PROP_RESULTS) fs.writeFileSync(process.env.PROP_RESULTS, JSON.stringify({ root, results }, null, 1));

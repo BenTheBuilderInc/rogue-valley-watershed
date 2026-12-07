@@ -17,6 +17,8 @@ v2.7 side files: the map pages load play.js (<script src="play.js">) and buildin
 relative paths. On the site play.js is copied once to the site root and each map page's tag is rewritten to
 ../play.js; each page's own tiles go to <folder>/buildings/<key>/ (KEYS below), so the page finds them at the same
 relative path and nothing is copied twice. A repository without play.js or buildings/ builds as before.
+v2.8 side files: shell.js and shell.css (layouts and views) are handled like play.js: copied once to the site root, each
+map page's <script src="shell.js"> and <link href="shell.css"> rewritten to ../shell.*, exactly one of each per page.
 """
 import argparse, html, re, shutil, sys
 from pathlib import Path
@@ -37,6 +39,10 @@ PAGES = [
 KEYS = {"rogue-river": "rogue", "illinois-river": "illinois", "applegate-river": "applegate", "little-butte-creek": "littlebutte",
         "bear-creek": "bear", "evans-creek": "evans", "ashland-creek": "ashland", "wagner-creek": "wagner"}
 PLAY_TAG = '<script src="play.js" defer></script>'
+# side files at the site root and the one tag each map page loads it with (v2.7 play.js; v2.8 shell.js, shell.css)
+SIDE = [("play.js", PLAY_TAG, '<script src="{}play.js" defer></script>'),
+        ("shell.js", '<script src="shell.js" defer></script>', '<script src="{}shell.js" defer></script>'),
+        ("shell.css", '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="{}shell.css">')]
 OTHER = [
     ("reference", "Watershed reference", "Reference tables", "Every basin stream reach with water temperature and land use, gauge statistics, drinking-water intakes and a glossary."),
     ("methods", "Watershed methods", "Methods", "How the model works, every layer and data source, checks, known limits, version history and how to cite."),
@@ -118,7 +124,7 @@ def main():
     names = sorted(target, key=len, reverse=True)
     rx = re.compile("|".join(re.escape(n) for n in names))
     total = 0
-    play = (src / "play.js").is_file()
+    side = [s for s in SIDE if (src / s[0]).is_file()]
     for folder, p in items:
         depth = folder.count("/") + 1
         up = "../" * depth
@@ -126,16 +132,17 @@ def main():
         t, n = rx.subn(lambda m: up + target[m.group(0)] + "/", t)
         left = sorted(set(DATED.findall(t)))
         if left: sys.exit(f"build_site: {p.name} still links to dated files after the rewrite: {left}")
-        if play and folder in KEYS:                       # v2.7: one play.js at the site root
-            if t.count(PLAY_TAG) != 1: sys.exit(f"build_site: {p.name} should load play.js exactly once, found {t.count(PLAY_TAG)}")
-            t = t.replace(PLAY_TAG, f'<script src="{up}play.js" defer></script>')
+        if folder in KEYS:                                # v2.7/2.8: one copy of each side file at the site root
+            for name, tag, new in side:
+                if t.count(tag) != 1: sys.exit(f"build_site: {p.name} should load {name} exactly once, found {t.count(tag)}")
+                t = t.replace(tag, new.format(up))
         d = out / folder; d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(t, encoding="utf-8", newline="")
         total += n
         print(f"  {folder + '/':22} <- {p.name}  ({n} links rewritten, {p.stat().st_size / 1024:,.0f} KB)")
 
     # v2.7 side files
-    if play: shutil.copy2(src / "play.js", out / "play.js"); print(f"  play.js -> site root ({(src / 'play.js').stat().st_size / 1024:,.0f} KB)")
+    for name, *_ in side: shutil.copy2(src / name, out / name); print(f"  {name} -> site root ({(src / name).stat().st_size / 1024:,.0f} KB)")
     for folder, key in KEYS.items():
         b = src / "buildings" / key
         if b.is_dir():

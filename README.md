@@ -4,7 +4,7 @@
 
 Interactive 3D pages for eight watersheds of the Rogue River basin in southern Oregon: Rogue River, Bear Creek, Ashland Creek, Wagner Creek, Applegate River, Illinois River, Little Butte Creek and Evans Creek. Drop a leaf on the map or search a place. The leaf runs downhill to the nearest mapped stream, then floats to the Rogue and the Pacific. The stream card shows flow, speed, today against normal, travel times with a range, fish, modeled August water temperature and the next drinking-water intake downstream. Every number names its source and date.
 
-Version 2.7.0, December 7, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
+Version 2.8.0, December 7, 2026. [How to cite](#how-to-cite) · [Methods](Watershed%20methods%2011%2030%2026.html) · [Changelog](CHANGELOG.md)
 
 ## Open the pages
 
@@ -27,6 +27,8 @@ Also: `Watershed reference 12 1 26.html` (all 4,001 basin stream reaches with No
 
 **Flythrough, Explore and buildings (2.7):** `play.js` and `buildings/<key>/` sit next to the pages and load when a page is served from a web address (the site above, or a local web server). They add the leaf flythrough, the Explore panel and 3D buildings in towns (footprints: USA Structures, FEMA and ORNL, CC BY 4.0; heights estimated). A page opened from disk works without them.
 
+**Layouts, views and games (2.8):** `shell.js` and `shell.css` sit next to the pages too. They lay the page out for phones (full map, bottom sheet), tablets (side panel that folds away) and desktops (fixed side panel, detail panel, hover readouts, keyboard shortcuts), and add three views: Standard, Science (units, gauge numbers, formula and source per number, accuracy log, CSV downloads) and Play (flythrough, Explore and games). A page opened without them works as 2.7.
+
 **Address search** uses the statewide Oregon Address Points (one point per building in Jackson, Josephine, Curry, Douglas and Klamath counties), and the US Census geocoder in California.
 
 ## How it works, in short
@@ -42,7 +44,8 @@ Also: `Watershed reference 12 1 26.html` (all 4,001 basin stream reaches with No
 | `Watershed *.html` | The built pages |
 | `src/` | Page engine (`engine.js`), live layers and tools (`extras.js`), page templates |
 | `scripts/` | Fetch, build, model-check and archive scripts (Python 3.11; `rebuild_all.ps1` runs them on Windows) |
-| `play.js` | Flythrough, Explore panel and buildings: side file loaded by each page (source `src/play.js`) |
+| `play.js` | Flythrough, Explore panel, buildings and games: side file loaded by each page (source `src/play.js`) |
+| `shell.js`, `shell.css` | Layouts (phone, tablet, desktop) and views (Standard, Science, Play): side files loaded by each page (sources in `src/`) |
 | `buildings/` | Building tiles per page (`buildings/<key>/index.json` and 1 km tiles), loaded on demand |
 | `build/` | Processed data for each watershed (`data_<key>.json`), embedded in the pages |
 | `data/` | Small reference data (conditions snapshot, flood fits, climate, validation, calibration, normals, NorWeST, StreamCat, gauge statistics, intakes, glossary) and three.js r147 |
@@ -64,7 +67,7 @@ Not an official product of USGS, NOAA, EPA, USDA, the US Census Bureau, the Stat
 
 ## How to cite
 
-Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24811286
+Ben The Builder Inc. (2026). *Rogue Valley watershed leaf simulator* (Version 2.8.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24811286
 
 This DOI always points to the latest version; each version also has its own DOI on the [Zenodo record](https://doi.org/10.5281/zenodo.24811286). Source: https://github.com/BenTheBuilderInc/rogue-valley-watershed
 

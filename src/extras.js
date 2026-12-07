@@ -793,23 +793,32 @@
       document.head.appendChild(s);
     });
   }
+  // The geocoder searches the whole country ("20 E Main St, Medford" is first Medford, Maine): unless the address names Oregon
+  // or California, ask for it in Oregon (state before the ZIP), then California on pages that reach it, then as typed; take the
+  // first match inside this page's map
+  const geoQs = (q, south) => { if (/\b(OR|CA)\b/.test(q) || /oregon|california/i.test(q)) return [q];
+    const st = (s) => /\d{5}(-\d{4})?\s*$/.test(q) ? q.replace(/,?\s*(\d{5}(-\d{4})?)\s*$/, `, ${s} $1`) : `${q}, ${s}`;
+    return south ? [st("OR"), st("CA"), q] : [st("OR"), q]; };
+  const geoPick = (ms) => (ms || []).find((m) => { const uv = W.lonlatToUV(m.coordinates.x, m.coordinates.y); return uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1; }) || null;
+  W.geo = { geoQs, geoPick };
   $("searchform").addEventListener("submit", () => {
     const q = $("q").value.trim(); if (!/\d/.test(q) || q.length < 6) return;
-    setTimeout(() => {
+    setTimeout(async () => {
       if (!/^No match/.test($("searchmsg").textContent)) return;
       $("searchmsg").textContent = "Not in Oregon address data. Asking the US Census geocoder...";
-      census(/,|\bOR\b|\bCA\b/i.test(q) ? q : `${q}, Oregon`).then((j) => {
-        const m = ((j.result || {}).addressMatches || [])[0];
-        if (!m) { $("searchmsg").textContent = "No match in Jackson County data or the US Census geocoder. Try adding the town, or tap the map."; return; }
-        const uv = W.lonlatToUV(m.coordinates.x, m.coordinates.y);
-        if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1 || !W.insideBoundary(uv[0], uv[1])) { $("searchmsg").textContent = `${m.matchedAddress} is outside the ${D.name} watershed. Try another watershed page.`; return; }
-        $("searchmsg").textContent = `Found by the US Census geocoder: ${m.matchedAddress}. Check that this is the address you meant.`;
-        W.flyTo(uv); W.dropLeaf(uv[0], uv[1], m.matchedAddress);
-      }).catch(() => { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; });
+      let first = null, m = null;
+      try { for (const x of geoQs(q, D.bbox[1] < 42)) { const ms = ((await census(x)).result || {}).addressMatches || []; first = first || ms[0]; m = geoPick(ms); if (m) break; } }
+      catch (e) { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; return; }
+      if (!m && first) { $("searchmsg").textContent = `${first.matchedAddress} is outside the ${D.name} watershed. Try another watershed page.`; return; }
+      if (!m) { $("searchmsg").textContent = "No match in Jackson County data or the US Census geocoder. Try adding the town, or tap the map."; return; }
+      const uv = W.lonlatToUV(m.coordinates.x, m.coordinates.y);
+      if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1 || !W.insideBoundary(uv[0], uv[1])) { $("searchmsg").textContent = `${m.matchedAddress} is outside the ${D.name} watershed. Try another watershed page.`; return; }
+      $("searchmsg").textContent = `Found by the US Census geocoder: ${m.matchedAddress}. Check that this is the address you meant.`;
+      W.flyTo(uv); W.dropLeaf(uv[0], uv[1], m.matchedAddress);
     }, 50);
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.7.0, 12 7 26";
+  const VERSION = "2.8.0, 12 7 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();

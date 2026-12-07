@@ -145,6 +145,7 @@
   }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 </style>
+<link rel="stylesheet" href="shell.css">
 </head>
 <body>
 <a class="skip" href="#q">Skip to address search</a>
@@ -318,5 +319,6 @@
   c.addEventListener("pointermove", (e) => { if (d && !h.classList.contains("fold") && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 8) { d = 0; fold(); } });
 })();</script>
 <script src="play.js" defer></script>
+<script src="shell.js" defer></script>
 </body>
 </html>
