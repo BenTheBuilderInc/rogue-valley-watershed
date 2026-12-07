@@ -8,7 +8,7 @@ side, or a small desktop), 1440x900, with a coarse (touch) and a fine (mouse) po
   right shell and layout (data-shell, data-lay, wsshell fired once at start); the map canvas fills its box;
   the view switch is on screen and clickable; Standard -> Science -> Play: data-mode, wsmode, #mode= in the link,
   localStorage; Science panel shown with numbers; CSV downloads (stream, route, gauges); reload keeps the view (storage)
-  and a #mode= link wins; sheet layouts: a new card opens the sheet half way, the handle cycles peek/half/full, arrow
+  and a #mode= link wins; sheet layouts: a new card opens the sheet at peek (2.8.1), the handle cycles peek/half/full, arrow
   keys and a drag snap it; side layout: the panel folds away and back; desktop: map beside the side panel, detail panel
   on the right, hover readout on a gauge, "?" opens the shortcut help, 1/2 switch views; a live resize from desktop to
   phone width switches the shell; no page errors.
@@ -88,19 +88,20 @@ def main():
                 if want_lay == "fixed":
                     sw = pg.evaluate("() => document.querySelector('header.top').getBoundingClientRect().width")
                     check(f"{tag}: map beside the side panel", abs(st["map"][0] - sw) <= 2 and st["map"][0] + st["map"][2] == w, f"map {st['map']} side {sw}")
-                # drop a leaf from the search: card (sheet: half way)
-                pg.click("#pill") if pg.evaluate("() => document.querySelector('header.top').classList.contains('fold')") else None
+                # drop a leaf from the search: card (sheet: at peek, 2.8.1)
+                pg.click("#addrpill") if pg.evaluate("() => document.getElementById('addrbar').classList.contains('folded')") else None
                 pg.fill("#q", "20 E Main St"); pg.press("#q", "Enter"); pg.wait_for_timeout(1500)
                 st = pg.evaluate(STATE)
                 check(f"{tag}: card shown after a search", bool(st["card"]), json.dumps(st["card"]))
                 if want_lay == "sheet":
                     hs = {}
-                    check(f"{tag}: new card opens the sheet half way", st["snap"] == "half", st["snap"])
-                    hs["half"] = st["card"][3]
-                    pg.click("#shgrip"); pg.wait_for_timeout(350); s2 = pg.evaluate(STATE); hs["full"] = s2["card"][3]
-                    pg.focus("#shgrip"); pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s3 = pg.evaluate(STATE)
-                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s4 = pg.evaluate(STATE); hs["peek"] = s4["card"][3]
-                    check(f"{tag}: handle press and arrow keys: half -> full -> half -> peek", (s2["snap"], s3["snap"], s4["snap"]) == ("full", "half", "peek") and hs["peek"] < hs["half"] < hs["full"], json.dumps(hs))
+                    check(f"{tag}: new card opens the sheet at peek, map in view above it", st["snap"] == "peek" and st["card"][1] > 0.7 * h, json.dumps([st["snap"], st["card"]]))
+                    hs["peek"] = st["card"][3]
+                    pg.click("#shgrip"); pg.wait_for_timeout(350); s2 = pg.evaluate(STATE); hs["half"] = s2["card"][3]
+                    pg.focus("#shgrip"); pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(350); s3 = pg.evaluate(STATE); hs["full"] = s3["card"][3]
+                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s4 = pg.evaluate(STATE)
+                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s4b = pg.evaluate(STATE)
+                    check(f"{tag}: handle press and arrow keys: peek -> half -> full -> half -> peek", (s2["snap"], s3["snap"], s4["snap"], s4b["snap"]) == ("half", "full", "half", "peek") and hs["peek"] < hs["half"] < hs["full"], json.dumps(hs))
                     g = pg.locator("#shgrip").bounding_box(); x0, y0 = g["x"] + g["width"] / 2, g["y"] + g["height"] / 2
                     pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0, y0 - h * 0.25, steps=12); pg.wait_for_timeout(150); pg.mouse.up(); pg.wait_for_timeout(350)
                     s5 = pg.evaluate(STATE)
@@ -124,10 +125,10 @@ def main():
                     cr = pg.evaluate("() => document.getElementById('cardwrap').getBoundingClientRect().right")
                     check(f"{tag}: detail panel on the right", abs(cr - (w - 0.6 * 16)) <= 2, str(cr))
                     pg.evaluate("() => { const p = document.getElementById('panel'); if (p.hidden) document.getElementById('paneltoggle').click(); }"); pg.wait_for_timeout(300)
-                    pr = pg.evaluate("() => { const p = document.getElementById('panel').getBoundingClientRect(), s = document.getElementById('searchbox').getBoundingClientRect(), t = document.querySelector('header.top .box').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return [p.left, p.width, p.top, Math.max(s.bottom, t.bottom), h.width, p.bottom]; }")
+                    pr = pg.evaluate("() => { const p = document.getElementById('panel').getBoundingClientRect(), s = document.getElementById('addrbar').getBoundingClientRect(), t = document.querySelector('header.top .box').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return [p.left, p.width, p.top, Math.max(s.bottom, t.bottom), h.width, p.bottom]; }")
                     check(f"{tag}: Settings fill the side panel under the search", abs(pr[0]) <= 1 and abs(pr[1] - pr[4]) <= 1 and pr[2] >= pr[3] - 1 and pr[5] <= h, json.dumps(pr))
-                    pg.click("#pill"); pg.wait_for_timeout(500)
-                    ac = pg.evaluate("""() => { const a = document.getElementById('addrcard'); if (!a || a.hidden || !a.lastElementChild) return 'none';
+                    pg.click("#addrpill") if pg.evaluate("() => document.getElementById('addrbar').classList.contains('folded')") else None; pg.wait_for_timeout(500)
+                    ac = pg.evaluate("""() => { const a = document.getElementById('addrinfo'); if (!a || a.hidden || !a.lastElementChild) return 'none';
                       const e = a.lastElementChild; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
                       return [!!at && a.contains(at), !document.getElementById('panel').hidden, Math.round(r.top), Math.round(document.getElementById('panel').getBoundingClientRect().top)]; }""")
                     check(f"{tag}: reopened search with the address card is not under Settings", ac == "none" or (ac[0] and ac[1]), json.dumps(ac))
@@ -184,7 +185,7 @@ def main():
                         hb = pg.evaluate("() => document.querySelector('header.top').getBoundingClientRect().bottom")
                         pg.mouse.click(w / 2, hb + 25); pg.wait_for_timeout(900); o6 = pg.evaluate(ONE)
                         check(f"{tag}: a map tap with Settings open closes them and shows the card", o6["sheets"] == ["cardwrap"], json.dumps(o6))
-                        # at full, a new search opens the card half way; the X has its own row (content scrolled under it never shows beside it)
+                        # at full, a new search takes the card back to peek (2.8.1); the X has its own row (content scrolled under it never shows beside it)
                         pg.evaluate("() => window.__shell.setSnap('full')"); pg.wait_for_timeout(300)
                         pg.click('#shdock [data-mode="science"]'); pg.wait_for_timeout(500)
                         xr = pg.evaluate("""() => { const cw = document.getElementById('cardwrap'); cw.scrollTop = 400; const x = document.getElementById('cardclose').getBoundingClientRect(), h = cw.querySelector('.shhead').getBoundingClientRect();
@@ -193,11 +194,11 @@ def main():
                         pg.wait_for_timeout(200); shot("4 science scrolled full")
                         pg.click('#shdock [data-mode="play"]'); pg.wait_for_timeout(400); pg.click("#gclose"); pg.wait_for_timeout(300)
                         pg.evaluate("() => window.__shell.setSnap('full')"); pg.wait_for_timeout(200)
-                        if pg.evaluate("() => document.querySelector('header.top').classList.contains('fold')"): pg.click("#pill")
+                        if pg.evaluate("() => document.getElementById('addrbar').classList.contains('folded')"): pg.click("#addrpill")
                         pg.fill("#q", "20 E Main St, Medford 97501"); pg.press("#q", "Enter"); pg.wait_for_timeout(1500)
                         o7 = pg.evaluate("() => [window.__shell.snap, document.getElementById('cardwrap').getBoundingClientRect().top, document.querySelector('header.top').getBoundingClientRect().bottom, (window.__shed.state.leaf || {}).lat, (window.__shed.state.leaf || {}).lon]")
-                        check(f"{tag}: from full, a new search opens the card half way, the map shows above it; 20 E Main St, Medford 97501 lands in Medford", o7[0] == "half" and o7[1] > o7[2] + 100 and o7[3] and abs(o7[3] - 42.3259) < 0.01 and abs(o7[4] + 122.8733) < 0.01, json.dumps(o7))
-                        shot("5 play card half")
+                        check(f"{tag}: from full, a new search takes the card to peek, the map shows above it; 20 E Main St, Medford 97501 lands in Medford", o7[0] == "peek" and o7[1] > o7[2] + 100 and o7[3] and abs(o7[3] - 42.3259) < 0.01 and abs(o7[4] + 122.8733) < 0.01, json.dumps(o7))
+                        shot("5 play card peek")
                 # reload: storage keeps the view; a link wins
                 pg.evaluate("() => localStorage.setItem('wsMode', 'science')")
                 pg.goto(url, wait_until="load"); pg.wait_for_function("() => window.__shell && window.__shell.shell", timeout=60000); pg.wait_for_timeout(500)
@@ -245,7 +246,7 @@ def main():
             html = open(os.path.join(ROOT, PAGES[key]), encoding="utf-8").read()
             old = html.replace('<link rel="stylesheet" href="shell.css">\n', "").replace('<script src="shell.js" defer></script>\n', "")
             check(f"{key}: 2.7.0 copy differs only by the two shell lines", len(html) - len(old) == len('<link rel="stylesheet" href="shell.css">\n') + len('<script src="shell.js" defer></script>\n'), "")
-            BOX = """() => { const out = {}; for (const s of ['header.top', '#searchbox', '#cardwrap', '#panel', '#map', '#strip', '#pill', '#paneltoggle', '#q', '#nav']) { const e = document.querySelector(s); if (!e) { out[s] = null; continue; } const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); out[s] = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height), cs.position, cs.display]; }
+            BOX = """() => { const out = {}; for (const s of ['header.top', '#addrbar', '#addrcard', '#cardwrap', '#panel', '#map', '#strip', '#addrpill', '#paneltoggle', '#q', '#nav']) { const e = document.querySelector(s); if (!e) { out[s] = null; continue; } const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); out[s] = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height), cs.position, cs.display]; }
               out.data = Object.assign({}, document.documentElement.dataset); out.dock = !!document.getElementById('shdock'); return out; }"""
             for w, h in ((390, 844), (1440, 900)):
                 boxes = []

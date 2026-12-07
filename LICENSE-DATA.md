@@ -6,7 +6,7 @@ The text and figures of the pages, and the processed data in `build/` and `data/
 
 You may share and adapt them for any purpose, including commercially, if you give appropriate credit, link to the license and say whether you made changes. Suggested credit:
 
-> Ben The Builder Inc (2026), Rogue Valley watershed leaf simulator, version 2.8.0, https://doi.org/10.5281/zenodo.24811286, CC BY 4.0.
+> Ben The Builder Inc (2026), Rogue Valley watershed leaf simulator, version 2.8.1, https://doi.org/10.5281/zenodo.24811286, CC BY 4.0.
 
 **What this license does not cover.** The processed data are built from third-party sources, which keep their own terms (see `THIRD_PARTY_NOTICES.md`). This license covers only what Ben The Builder Inc added. In particular:
 

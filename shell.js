@@ -4,7 +4,9 @@ shell.css (<link rel="stylesheet" href="shell.css">). Every shell.css rule needs
 page opened without these two files works exactly as version 2.7.0. Written so the MapLibre pages can load the same
 two files: it depends only on what is listed here, and checks each before using it.
 Needs (the page):    #map (required: without it this file does nothing), #app, header.top
-Uses when present:   #stage, #cardwrap, #card, #cardclose, #spotbox, #q, #pill, #paneltoggle, #panel, a[href*="methods"];
+Uses when present:   #stage, #cardwrap, #card, #cardclose, #spotbox, #q, #results, #leafstatus, #paneltoggle, #panel,
+a[href*="methods"]; the address fold (2.8.1, the MapLibre pages' markup): #addrbar > button#addrpill
+(span#addrpilltext) + div#addrcard; left to the page when it has window.__addr (MapLibre engine-ml.js);
 play.js: window.__play (Play is offered only when it is there), #xbtn (Explore button), #xpanel
 window.__shed (engine; Science numbers, CSV and hover readouts need it, everything else works without it):
 D (name, names, q, v, wkm, hkm, vex, gauges [id, name, u, v, p50, n, nw, yrs, rg, inShed], valid
@@ -23,6 +25,7 @@ Adds:                #shdock (view switch, help, side-sheet fold), .shhead (firs
 holding #shgrip, the sheet handle, and the page's #cardclose, moved into it),
 #shnote (Standard accuracy note) and #shsci (Science panel) in #cardwrap, #shtip (hover readout),
 #shhelp (dialog: views, layouts, keyboard shortcuts)
+window.__addr = {fold(label), open(focus)} and class "folded" on #addrbar (address fold, 2.8.1)
 Test handle:         window.__shell (pure logic below plus the live state)
 Shell table (pick):  width at or under 40em (the template's phone breakpoint, same as play.js) -> phone;
 coarse pointer with the short side under 500 px (a phone on its side) -> phone;
@@ -55,6 +58,9 @@ if (vel < -0.5) return snapStep(from, 1);
 if (vel > 0.5) return snapStep(from, -1);
 let best = "peek", bd = Infinity; for (const s of SNAPS) { const d = Math.abs(heights[s] - px); if (d < bd) { bd = d; best = s; } } return best;
 }
+const snapOn = (ev, s) => ev === "show" || ev === "hide" ? "peek" : ev === "drop" ? (s === "full" ? "peek" : SNAPS.includes(s) ? s : "peek") : s;
+const pillLabel = (label, prev) => label ? String(label) : (prev || "Search an address");
+const isDrag = (dx, dy) => Math.hypot(dx, dy) > 8;
 const ACC = {"n": 896, "medErr": 52, "within2": 64.7, "ver": "2.6.3", "what": "1991-2020, USGS and OWRD"};
 const csvCell = (x) => { const s = x === null || x === undefined ? "" : String(x); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const toCSV = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
@@ -138,7 +144,7 @@ const noteText = (acc) => acc ? `Flows and times are model estimates. Monthly fl
 : "Flows and times are model estimates; times are often within a factor of two.";
 const KEYS = [["?", "this help"], ["/", "search an address"], ["1", "Standard view"], ["2", "Science view"], ["3", "Play view"], ["s", "Settings"], ["e", "Explore (Play)"],
 ["c", "close the stream card"], ["m", "go to the map (then arrow keys move it, Enter drops a leaf)"], ["p", "fold the side panel, or resize the bottom sheet"]];
-const L = { MODES, SNAPS, pick, layFor, readMode, writeMode, firstMode, snapStep, snapCycle, snapAfterDrag, ACC, toCSV, csvCell, streamSci, streamRows, routeRows, gaugeRows, accLines, noteText, KEYS };
+const L = { MODES, SNAPS, pick, layFor, readMode, writeMode, firstMode, snapStep, snapCycle, snapAfterDrag, snapOn, pillLabel, isDrag, ACC, toCSV, csvCell, streamSci, streamRows, routeRows, gaugeRows, accLines, noteText, KEYS };
 window.__shell = L;
 const doc = typeof document !== "undefined" ? document : null;
 if (!doc || !doc.getElementById || !doc.getElementById("map")) return;   // not a map page (or the node test): logic only
@@ -210,18 +216,41 @@ if (drag.moved) { const px = cw.getBoundingClientRect().height; cw.style.blockSi
 grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
 cw.addEventListener("focusin", (e) => { if (lay === "sheet" && snap === "peek" && e.target !== grip) setSnap("half"); });
 let wasHidden = cw.hidden;
-new MutationObserver(() => { if (wasHidden && !cw.hidden && snap === "peek") setSnap("half"); if (!wasHidden && cw.hidden) setSnap("peek"); wasHidden = cw.hidden; }).observe(cw, { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(() => { if (wasHidden && !cw.hidden) setSnap(snapOn("show", snap)); if (!wasHidden && cw.hidden) setSnap(snapOn("hide", snap)); wasHidden = cw.hidden; }).observe(cw, { attributes: true, attributeFilter: ["hidden"] });
 }
-const dropSnap = () => { if (lay !== "sheet") return; if (snap === "full") setSnap("half"); if (cw) cw.scrollTop = 0; };   // and from the top of the new card
+const dropSnap = () => { if (lay !== "sheet") return; setSnap(snapOn("drop", snap)); if (cw) cw.scrollTop = 0; };   // and from the top of the new card
 function sheetTake() {
 if (lay !== "sheet") return;
 const p = $("panel"), pc = $("panelclose"); if (p && !p.hidden) { if (pc) pc.click(); else p.hidden = true; }
 const x = $("xpanel"), xb = $("xbtn"); if (x && !x.hidden && xb) xb.click();
 }
+const aBar = $("addrbar"), aCard = $("addrcard"), aPill = $("addrpill"), aPillT = $("addrpilltext");
+let foldAddr = () => {}, openAddr = () => {}, tapPending = false;
+if (aBar && aCard && aPill && !window.__addr) {
+foldAddr = (label) => {
+if (aPillT) aPillT.textContent = pillLabel(label, aPillT.textContent);
+if (aCard.hidden) return;
+const had = aCard.contains(doc.activeElement), q = $("q"), r = $("results");
+if (q) q.blur(); if (r) r.innerHTML = "";
+aCard.hidden = true; aPill.hidden = false; aBar.classList.add("folded"); aPill.setAttribute("aria-expanded", "false");
+if (had) aPill.focus({ preventScroll: true });   // keyboard users land on the pill; a button raises no phone keyboard
+};
+openAddr = (focus) => {
+aCard.hidden = false; aPill.hidden = true; aBar.classList.remove("folded"); aPill.setAttribute("aria-expanded", "true");
+const q = $("q"); if (focus !== false && q) { q.focus(); q.select(); }
+};
+aPill.addEventListener("click", () => openAddr());
+const ls = $("leafstatus");
+addEventListener("pointerup", (e) => { if (e.target && e.target.id === "map") { tapPending = true; setTimeout(() => { tapPending = false; }, 0); } }, true);
+if (ls && window.MutationObserver) new MutationObserver(() => { if (tapPending && aCard.hidden && ls.textContent) { tapPending = false; openAddr(false); } }).observe(ls, { childList: true, characterData: true, subtree: true });
+window.__addr = { fold: foldAddr, open: openAddr };
+}
 const tapAt = {};
 if ($("map")) {
 $("map").addEventListener("pointerdown", (e) => { tapAt[e.pointerId] = [e.clientX, e.clientY]; });
 $("map").addEventListener("pointerup", (e) => { const a = tapAt[e.pointerId]; delete tapAt[e.pointerId]; if (a && Object.keys(tapAt).length === 0 && Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 8) sheetTake(); });
+addEventListener("pointercancel", (e) => { delete tapAt[e.pointerId]; }); addEventListener("pointerup", (e) => { delete tapAt[e.pointerId]; });   // ended elsewhere: forget it
+$("map").addEventListener("pointermove", (e) => { const a = tapAt[e.pointerId]; if (a && aCard && !aCard.hidden && isDrag(e.clientX - a[0], e.clientY - a[1])) foldAddr(); });   // drag, pinch, turn
 }
 if ($("searchform")) $("searchform").addEventListener("submit", () => sheetTake());
 if ($("results")) $("results").addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("button")) sheetTake(); });
@@ -358,7 +387,7 @@ if (store("wsKeys") === "0" && e.key !== "?") return;
 const k = e.key, click = (id) => { const b = $(id); if (b && !b.disabled && b.offsetParent !== null) { b.click(); return true; } return false; };
 let done = true;
 if (k === "?") openHelp();
-else if (k === "/") { const hd = doc.querySelector("header.top.fold"); if (hd && $("pill")) $("pill").click(); else if ($("q")) $("q").focus(); }
+else if (k === "/") { if (aBar && aBar.classList.contains("folded") && window.__addr) window.__addr.open(); else if ($("q")) $("q").focus(); }
 else if (k === "1" || k === "2" || k === "3") setMode(MODES[+k - 1]);
 else if (k === "s" || k === "S") done = click("paneltoggle");
 else if (k === "e" || k === "E") done = click("xbtn");
@@ -368,7 +397,8 @@ else if (k === "p" || k === "P") { if (lay === "side") toggleFold(); else if (la
 else done = false;
 if (done) e.preventDefault();
 });
-if (W() && W().HOOKS && W().HOOKS.drop) W().HOOKS.drop.push(() => { keepHash(); dropSnap(); });
+if (W() && W().HOOKS && W().HOOKS.drop) W().HOOKS.drop.push((u, v, lon, lat, label) => { tapPending = false; keepHash(); dropSnap(); if (label) foldAddr(label); });
+{ const lf = W() && W().state && W().state.leaf; if (lf && lf.label) foldAddr(lf.label); }   // a shared link play.js opened before this file ran
 applyShell(); setMode(mode, { noStore: true });
 const go = () => {
 if (started) return; started = true;

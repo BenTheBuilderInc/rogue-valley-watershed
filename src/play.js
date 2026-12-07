@@ -592,7 +592,7 @@
     #gchart canvas { inline-size: 100%; block-size: 170px; display: block; margin-block: .3rem; } #gchart a { color: #bfe3ff; }
     #tourbox { position: absolute; inset: auto auto .6rem 50%; translate: -50% 0; inline-size: min(30rem, calc(100% - 1.2rem)); max-block-size: 60%; overflow: auto; z-index: 5; }
     #tourbox h2 { font-size: 1.05rem; margin: .2rem 0; } #tourbox .opts button { display: block; inline-size: 100%; text-align: start; margin-block-start: .3rem; }
-    #addrcard h2 { font-size: 1rem; margin: 0 0 .2rem; } #addrcard dl { margin: .2rem 0; } #addrcard dt { color: var(--muted); font-size: .85rem; } #addrcard dd { margin: 0 0 .25rem; } #addrcard a { color: #bfe3ff; }
+    #addrinfo h2 { font-size: 1rem; margin: 0 0 .2rem; } #addrinfo dl { margin: .2rem 0; } #addrinfo dt { color: var(--muted); font-size: .85rem; } #addrinfo dd { margin: 0 0 .25rem; } #addrinfo a { color: #bfe3ff; }
     .plbl { position: absolute; z-index: 3; pointer-events: none; font-size: .8rem; background: rgba(8,12,17,.8); border: 1px solid var(--line); border-radius: .3rem; padding: 0 .3rem; translate: -50% -130%; white-space: nowrap; }
     body.flying #xpanel, body.flying #tourbox, body.flying #racehud, body.flying #plumehud, body.flying #gchart, body.flying #wiban { display: none !important; }
     @media (max-width: 40em) {
@@ -609,7 +609,8 @@
   const plumehud = mkEl("section", "plumehud", "box"); plumehud.hidden = true; stage.appendChild(plumehud);
   const gchart = mkEl("section", "gchart", "box"); gchart.hidden = true; stage.appendChild(gchart);
   const tourbox = mkEl("section", "tourbox", "box"); tourbox.hidden = true; tourbox.setAttribute("aria-live", "polite"); stage.appendChild(tourbox);
-  const addrcard = mkEl("section", "addrcard", "box"); addrcard.hidden = true; addrcard.setAttribute("aria-live", "polite");
+  // id addrinfo since 2.8.1 (was addrcard): #addrcard is now the search card, the same markup as the MapLibre pages
+  const addrcard = mkEl("section", "addrinfo", "box"); addrcard.hidden = true; addrcard.setAttribute("aria-live", "polite");
   const hdr = document.querySelector ? document.querySelector("header.top") : null; const cw = $("cardwrap");
   if (hdr && cw && cw.parentNode === hdr) hdr.insertBefore(addrcard, cw); else stage.appendChild(addrcard);
   const openX = (open) => {

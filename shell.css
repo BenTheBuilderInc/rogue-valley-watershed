@@ -77,5 +77,19 @@ html[data-lay="fixed"] #panel, html[data-lay="fixed"] #xpanel, html[data-lay="fi
 html[data-lay="fixed"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gpanel:not([hidden])) header.top { inset-block-end: auto; block-size: var(--shtop, 9rem); }   /* the search part scrolls by itself */
 html[data-lay="fixed"] body.flying #app { inset-inline-start: 0; }
 html[data-lay="fixed"] body.flying #shdock { display: none; }
+/* 2.8.1 address fold, the MapLibre pages' markup and rules: #addrbar > button#addrpill + div#addrcard; shell.js sets
+   .folded on #addrbar and the hidden attributes. Folded, the play.js address card (#addrinfo) hides too. On a sheet layout
+   (phone, upright tablet) the pill shares one row with Explore and Settings: the title (kept for screen readers), area line
+   and watershed chips hide, so the folded top is one 44 px row; tapping the pill brings all of it back. */
+html[data-lay] .addrpill { display: flex; align-items: center; gap: .5rem; inline-size: 100%; min-block-size: 2.75rem; padding: .35rem .7rem .35rem .9rem; font-size: 1rem; text-align: start; background: var(--panel); border: 1px solid var(--line); border-radius: 2rem; backdrop-filter: blur(6px); }
+html[data-lay] .addrpill[hidden] { display: none; }
+html[data-lay] .addrpill-text { flex: 1; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-lay] .addrpill-edit { flex: none; inline-size: 1.25rem; block-size: 1.25rem; color: var(--accent); }
+html[data-lay] header.top:has(> #addrbar.folded) > #addrinfo { display: none; }
+html[data-lay="sheet"] header.top:has(> #addrbar.folded) { flex-direction: row; align-items: center; }
+html[data-lay="sheet"] header.top:has(> #addrbar.folded) > #addrbar { order: -1; flex: 1 1 auto; min-inline-size: 0; }
+html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child { flex: none; padding: .25rem; }
+html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child :is(#arealine, #nav) { display: none; }
+html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { html[data-lay] header.top, html[data-lay] #cardwrap { transition: none !important; } }
 @media print { #shdock, #shtip, #shhelp { display: none !important; } }

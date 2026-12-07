@@ -819,6 +819,6 @@
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.8.0, 12 7 26";
+  const VERSION = "2.8.1, 12 7 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();

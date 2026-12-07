@@ -14,6 +14,8 @@
 //    engine's own speed for every sampled stream; discharge, gauge reading, % of daily median and the travel times equal
 //    the engine's; gauge CSV has every gauge; route CSV has every leaf-path point; accuracy lines carry D.valid's numbers;
 //    setMode sets data-mode, storage, the hash and fires wsmode; the start fires wsshell and wsmode once.
+// S9 (2.8.1) sheet: a new or closed card is at peek, a new leaf takes full to peek (half stays); the address pill shows the drop's
+//    label, else keeps its text; a pointer moved over 8 px is a drag (folds), under it a tap (does not fold).
 // S8 built shell.js: the monthly-flow accuracy numbers equal the methods page's (n, median error, within a factor of 2).
 import fs from "node:fs";
 import path from "node:path";
@@ -80,6 +82,15 @@ if (!fs.existsSync(SRC)) {
       const s = L.snapAfterDrag(px, H, 0, from); return L.SNAPS.every((o) => Math.abs(H[s] - px) <= Math.abs(H[o] - px));
     }), { numRuns: RUNS });
     assert(L.snapAfterDrag(300, H, -1, "half") === "full" && L.snapAfterDrag(300, H, 1, "half") === "peek" && L.snapAfterDrag(300, H, 1, "peek") === "peek", "flicks");
+  });
+  check("S9 2.8.1 phone card at peek and address fold rules", () => {
+    for (const s of L.SNAPS) { assert(L.snapOn("show", s) === "peek" && L.snapOn("hide", s) === "peek", `a new or closed card is at peek (from ${s})`); }
+    assert(L.snapOn("drop", "full") === "peek" && L.snapOn("drop", "half") === "half" && L.snapOn("drop", "peek") === "peek" && L.snapOn("drop", "junk") === "peek", "a new leaf: full -> peek, half stays");
+    fc.assert(fc.property(fc.constantFrom("show", "hide", "drop"), fc.constantFrom(...L.SNAPS), (ev, s) => L.SNAPS.includes(L.snapOn(ev, s)) && L.snapOn(ev, s) !== "full"), { numRuns: RUNS });
+    assert(L.pillLabel("20 E MAIN ST", "x") === "20 E MAIN ST" && L.pillLabel("", "Medford") === "Medford" && L.pillLabel(undefined, "") === "Search an address", "pill text: the label, else what it had");
+    fc.assert(fc.property(fc.integer({ min: -40, max: 40 }), fc.integer({ min: -40, max: 40 }), (dx, dy) => L.isDrag(dx, dy) === (Math.hypot(dx, dy) > 8)), { numRuns: RUNS });
+    assert(!L.isDrag(5, 6) && L.isDrag(6, 7), "a tap (under 8 px) does not fold, a drag does");
+    return "show/hide -> peek, drop full -> peek, never opens full; pill label; 8 px tap/drag line";
   });
   check("S5 CSV cells round-trip", () => {
     const parse = (t) => { const rows = []; let row = [], cell = "", q = false; for (let i = 0; i < t.length; i++) { const c = t[i];
