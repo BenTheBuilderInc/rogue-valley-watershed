@@ -157,6 +157,7 @@ def main():
                       for f, _, name, desc in OTHER)
     body = f"""<p class="meta">Ben The Builder Inc &middot; Ashland, Oregon{f" &middot; version {html.escape(ver)}" if ver else ""}{f", {html.escape(date)}" if date else ""}</p>
 <h1>Rogue Valley watershed leaf simulator</h1>
+<p><strong>Beta.</strong> We are still testing this tool. Travel times are estimates and are often off by up to a factor of 2, so please don't use it for flood or safety decisions.</p>
 <p>Interactive 3D maps of the Rogue River basin in southern Oregon. Drop a leaf on the map, search an address or use your location: the leaf runs downhill to the nearest stream, then floats to the Rogue and the Pacific. The stream card shows flow, speed, today against normal, travel times with a range, fish, August water temperature and the next drinking-water intake downstream. Every number names its source and date.</p>
 <p>The maps need a current browser with 3D graphics (WebGL). They are large pages (about 1.4 to 3 MB) and load best on Wi-Fi.</p>
 <h2>Watersheds</h2>
