@@ -65,7 +65,7 @@ def main():
         log.append(("ok  " if cond else "FAIL") + f" {name} {detail}"); print(log[-1])
         if not cond: fails.append(name)
     with sync_playwright() as pw:
-        br = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for key in a.keys.split(","):
             url = base + urllib.parse.quote(PAGES[key])
             for label, w, h in SIZES:

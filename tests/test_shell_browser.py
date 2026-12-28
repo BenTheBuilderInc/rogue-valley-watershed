@@ -58,7 +58,7 @@ def main():
         if not cond: fails.append(name)
 
     with sync_playwright() as pw:
-        br = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
 
         def open_page(url, w, h, coarse, block=False):
             ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=coarse, is_mobile=coarse and w < 600, device_scale_factor=2 if w < 600 else 1, accept_downloads=True)
@@ -97,10 +97,10 @@ def main():
                     hs = {}
                     check(f"{tag}: new card opens the sheet at peek, map in view above it", st["snap"] == "peek" and st["card"][1] > 0.7 * h, json.dumps([st["snap"], st["card"]]))
                     hs["peek"] = st["card"][3]
-                    pg.click("#shgrip"); pg.wait_for_timeout(350); s2 = pg.evaluate(STATE); hs["half"] = s2["card"][3]
-                    pg.focus("#shgrip"); pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(350); s3 = pg.evaluate(STATE); hs["full"] = s3["card"][3]
-                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s4 = pg.evaluate(STATE)
-                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(350); s4b = pg.evaluate(STATE)
+                    pg.click("#shgrip"); pg.wait_for_timeout(900); s2 = pg.evaluate(STATE); hs["half"] = s2["card"][3]
+                    pg.focus("#shgrip"); pg.keyboard.press("ArrowUp"); pg.wait_for_timeout(900); s3 = pg.evaluate(STATE); hs["full"] = s3["card"][3]
+                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(900); s4 = pg.evaluate(STATE)
+                    pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(900); s4b = pg.evaluate(STATE)
                     check(f"{tag}: handle press and arrow keys: peek -> half -> full -> half -> peek", (s2["snap"], s3["snap"], s4["snap"], s4b["snap"]) == ("half", "full", "half", "peek") and hs["peek"] < hs["half"] < hs["full"], json.dumps(hs))
                     g = pg.locator("#shgrip").bounding_box(); x0, y0 = g["x"] + g["width"] / 2, g["y"] + g["height"] / 2
                     pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0, y0 - h * 0.25, steps=12); pg.wait_for_timeout(150); pg.mouse.up(); pg.wait_for_timeout(350)
@@ -116,9 +116,9 @@ def main():
                         pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(700)
                         r = pg.evaluate(STATE); check(f"{tag}: rotate back: sheet again", r["lay"] == "sheet" and r["snap"] in ("peek", "half", "full"), json.dumps({k: r[k] for k in ("shell", "lay", "snap")}))
                 if want_lay == "side":
-                    pg.click("#shfold"); pg.wait_for_timeout(500)
+                    pg.click("#shfold"); pg.wait_for_timeout(1200)
                     f = pg.evaluate("() => [document.documentElement.dataset.fold, document.querySelector('header.top').getBoundingClientRect().right, getComputedStyle(document.querySelector('header.top')).visibility]")
-                    pg.click("#shfold"); pg.wait_for_timeout(500)
+                    pg.click("#shfold"); pg.wait_for_timeout(1200)
                     g = pg.evaluate("() => [document.documentElement.dataset.fold || '', document.querySelector('header.top').getBoundingClientRect().left]")
                     check(f"{tag}: side panel folds away and back", f[0] == "1" and f[1] <= 1 and f[2] == "hidden" and g[0] == "" and abs(g[1]) <= 1, json.dumps([f, g]))
                 if want_lay == "fixed":

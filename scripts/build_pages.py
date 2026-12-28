@@ -1,6 +1,6 @@
 """Inline engine + three.js + one watershed's data into a self-contained HTML page per watershed.
 Run after build_data.py:  python build_pages.py"""
-import json, urllib.parse
+import json, re, urllib.parse
 from common import ROOT, DATA
 
 SRC, BUILD = ROOT / "src", ROOT / "build"
@@ -18,10 +18,18 @@ PAGES = {
 SHORT = {"ashland": "Ashland", "wagner": "Wagner", "bear": "Bear", "rogue": "Rogue", "applegate": "Applegate", "illinois": "Illinois", "littlebutte": "Little Butte", "evans": "Evans"}
 NEW_1130 = {"Applegate River", "Illinois River", "Little Butte Creek", "Evans Creek"}     # pages first made 11 30 26
 fname = lambda name: f"Watershed {name} {'11 30 26' if name in NEW_1130 else DATE}.html"
-VERSION = "2.8.1, 12 7 26"           # also in src/extras.js, make_archive.py and CITATION.cff
+VERSION = "2.9.0, 12 28 26"           # also in src/extras.js, make_archive.py and CITATION.cff
 METHODS_NAME = "Watershed methods 11 30 26.html"
 GUIDES_NAME, GUIDES_ES_NAME = "Watershed guides 11 30 26.html", "Watershed guides Spanish 11 30 26.html"
 REF_NAME = "Watershed reference 12 1 26.html"     # build_reference.py
+# 12 7 26: address of the visitor reports + leaderboard service (Cloudflare Worker in ..\Watershed visitor reports 12 3 26\
+# worker), the one switch for both. Empty (now): play.js sends and reads no scores and shows no report link, and no
+# reports\ folder is written: the pages are as before. Set, e.g. "https://btb-watershed-reports.<name>.workers.dev" (no
+# slash at the end; http://127.0.0.1:<port> for a local wrangler dev test): play.js gets it, and the 16 report form pages
+# are built with it into reports\ beside these pages (the Explore link opens them). Set back to empty and run again: the
+# reports\ folder moves to Old\Replaced <M D YY> reports\.
+REPORTS_ENDPOINT = ""
+REPORTS_DIR = ROOT.parent / "Watershed visitor reports 12 3 26"
 
 def slim(js):
     """v2.4: drop whole-line // comments and leading indentation from the page copy of the code (the source keeps them).
@@ -33,9 +41,14 @@ def slim(js):
         out.append(t)
     return "\n".join(out) + "\n"
 
+def short_numbers(js):
+    """2.9.0: 0.982 -> .982 in the page copy of the data. The page reads the data as a JavaScript literal, where both are the
+    same number, so nothing is rounded. Text in quotes is left alone. Saves about 57 KB on the Rogue page."""
+    return re.sub(r'"(?:[^"\\]|\\.)*"|(?<![\d.])0(?=\.\d)', lambda m: m[0] if m[0][0] == '"' else "", js)
+
 def main():
     three = (DATA / "vendor" / "three.min.js").read_text(encoding="utf-8")
-    orbit = (DATA / "vendor" / "OrbitControls.js").read_text(encoding="utf-8")
+    orbit = slim((DATA / "vendor" / "OrbitControls.js").read_text(encoding="utf-8"))
     engine = slim((SRC / "engine.js").read_text(encoding="utf-8"))
     extras = slim((SRC / "extras.js").read_text(encoding="utf-8"))
     methods = (SRC / "methods.html").read_text(encoding="utf-8")
@@ -57,7 +70,7 @@ def main():
                    .replace("{{GUIDES}}", urllib.parse.quote(GUIDES_NAME)).replace("{{GUIDES_ES}}", urllib.parse.quote(GUIDES_ES_NAME))
                    .replace("{{REFERENCE}}", urllib.parse.quote(REF_NAME)))
         # big blobs last, and with a function so backslashes are not touched
-        for tag, blob in (("{{DATA}}", data.replace("</", "<\\/")), ("{{ENGINE}}", engine), ("{{EXTRAS}}", extras),
+        for tag, blob in (("{{DATA}}", short_numbers(data).replace("</", "<\\/")), ("{{ENGINE}}", engine), ("{{EXTRAS}}", extras),
                           ("{{ORBIT}}", orbit), ("{{THREE}}", three)):
             i = html.index(tag); html = html[:i] + blob + html[i + len(tag):]
         out = ROOT / fname(name)
@@ -65,6 +78,7 @@ def main():
         print(f"wrote {out.name} {out.stat().st_size/1e6:.2f} MB")
     write_side_files(methods)
     copy_buildings()
+    reports_pages()
     import build_reference             # the shared reference page (v2.1)
     build_reference.main()
 
@@ -95,6 +109,10 @@ def write_side_files(methods):
             acc = methods_accuracy(methods)
             if acc is None: print("WARNING shell.js: monthly-flow accuracy not found in methods.html; Science shows the page's own checks only")
             text = text.replace("/*{{ACC}}*/null", json.dumps(acc))
+        if name == "play.js":
+            check_endpoint(REPORTS_ENDPOINT)
+            assert text.count('/*{{REPORTS}}*/""') == 1, "play.js: REPORTS placeholder"
+            text = text.replace('/*{{REPORTS}}*/""', json.dumps(REPORTS_ENDPOINT))
         if name.endswith(".js"): text = slim(text)
         (ROOT / name).write_text(text, encoding="utf-8")
         print(f"wrote {name} {(ROOT / name).stat().st_size/1e3:.1f} KB")
@@ -125,6 +143,32 @@ def copy_buildings():
             if p.is_file() and p.relative_to(dst) not in want: retire(p); moved += 1
     tot = sum(1 for _ in dst.rglob("*.json")) if dst.exists() else 0
     print(f"buildings: copied {n} files ({b/1e6:.1f} MB), moved {moved} old/stale to Old/; buildings/ holds {tot} files ({len(want)} in build/buildings)")
+
+def check_endpoint(ep):
+    import re
+    ok = ep == "" or re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?", ep) or re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d+)?", ep)
+    assert ok, "REPORTS_ENDPOINT: https://host (no path, no slash at the end), or http://127.0.0.1:<port> for a local test"
+
+def reports_pages():
+    """12 7 26: REPORTS_ENDPOINT set: build the 16 report form pages with it into reports/ beside the pages (the Explore
+    link). An earlier reports/ is first moved to Old/Replaced <M D YY> reports/; with the endpoint empty it is only moved.
+    Never deletes."""
+    import shutil, subprocess, sys, datetime
+    check_endpoint(REPORTS_ENDPOINT)
+    dst = ROOT / "reports"
+    if dst.exists():
+        d = datetime.date.today(); old = ROOT / "Old" / f"Replaced {d.month} {d.day} {d.year % 100} reports"
+        if old.exists(): old = old.with_name(f"{old.name} {datetime.datetime.now():%H%M%S}")
+        old.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(dst), str(old)); print(f"reports: moved the earlier reports/ to {old}")
+    if not REPORTS_ENDPOINT: return
+    script = REPORTS_DIR / "scripts" / "build_prototype.py"
+    if not script.exists(): print(f"WARNING reports: {script} not found; no report pages"); return
+    dst.mkdir()
+    # build_prototype.py needs Python 3.12 or later (a backslash inside an f-string); this script runs on 3.11 too
+    py = [sys.executable] if sys.version_info >= (3, 12) else (["py", "-3"] if shutil.which("py") else ["python"])
+    r = subprocess.run(py + [str(script), "--endpoint", REPORTS_ENDPOINT, "--out", str(dst)], capture_output=True, text=True)
+    if r.returncode: raise SystemExit("reports build failed: " + r.stderr[-800:])
+    n = len(list(dst.glob("*.html"))); print(f"reports: {n} report pages in reports/ with {REPORTS_ENDPOINT}")
 
 if __name__ == "__main__":
     main()

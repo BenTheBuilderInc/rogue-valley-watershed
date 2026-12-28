@@ -462,3 +462,199 @@
   Object.defineProperties(L, { mode: { get: () => mode }, shell: { get: () => shell }, lay: { get: () => lay }, snap: { get: () => snap } });   // live (Object.assign would copy the values once)
   Object.assign(L, { setMode, setSnap, applyShell, toggleFold, drawSci, sheetTake, _start: go });
 })();
+/* 2.9.0 (12 12 26): phone test fixes. Ben Carson tested the MapLibre prototype on an iPhone 17 in Safari (email to design@,
+   12 4 26); the same five fixes were made there (MapLibre prototype README, "Phone test fixes (12 12 26)") and are ported
+   here. All of it lives in this side file, so a page opened without shell.js works exactly as 2.8.1.
+   F1 Settings tabs: the long Settings panel becomes four tabs (Flow, Map, Conditions, About; every id and control kept, the
+      nodes are moved, so their listeners stay); Map holds the map layers, contours, 3D buildings, reference layers and units,
+      one tap from the top. The MapLibre pages build their tabs into the page (#settabs there), so this is skipped on them.
+   F2 Boxes out of the way: on a sheet layout (phone, upright tablet) a drag, pinch or turn of the map sends the stream card
+      to its peek at once and hides the bottom elevation strip when the move ends (html[data-shpan], [data-shpanend]); a tap
+      on the sheet handle brings back what was there, "Elevation graph" (bottom left, when no card is open) brings the strip
+      back, and a new leaf clears it. A plain tap changes nothing (OrbitControls fires "start" on every press, so a move of
+      over 8 px or a second finger is what counts).
+   F3 Map can't get lost: the point the map turns around (controls.target) stays over the page frame. While a finger or the
+      mouse is down it may go a quarter frame past the edge; after that it eases back. Camera and target move together, so
+      the view keeps its angle and zoom. Zoom out was already capped (maxDistance 2.2 frame widths). Skipped while play.js
+      flies (it turns the controls off).
+   F4 Strip names: engine.js (drawProfile).
+   F5 Ground height and peaks: every map tap (Standard and Science; Play uses taps for its games) shows a box with the ground
+      height in m and ft: the map terrain at once, then the USGS 3DEP 1 m reading (EPQS, read live, as the leaf's spot
+      line). Near a named peak it adds the published summit height. Five peaks are labelled on the map with their heights. */
+(function () {
+  "use strict";
+  const doc = typeof document !== "undefined" ? document : null;
+  if (!doc || !doc.getElementById || !doc.getElementById("map") || !doc.body || !doc.body.appendChild) return;
+  const $ = (i) => doc.getElementById(i), H = doc.documentElement, L = window.__shell || {}, W = () => window.__shed || null;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } return null; };
+  const f0 = (x) => (Math.round(x) || 0).toLocaleString("en-US"), mft = (m) => `${f0(m)} m (${f0(m * 3.28084)} ft)`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safe = (fn) => { try { fn(); } catch (e) { /* a fix must never stop the page */ } };
+
+  // ---------- F1 Settings tabs ----------
+  const TABS = [["flow", "Flow"], ["map", "Map"], ["cond", "Conditions"], ["about", "About"]];
+  safe(() => {
+    const p = $("panel"); if (!p || $("settabs") || !p.querySelector || !p.children) return;
+    const head = p.querySelector(".panelhead"); if (!head || head.parentNode !== p) return;
+    const kids = [...p.children], at = kids.indexOf(head), txt = (e) => (e.textContent || "").trim();
+    // a section starts at its heading: "Map layers" (fieldset), "Floods and forecasts", "Units" (back to Map), "Download data"
+    const mark = (e) => e.tagName === "FIELDSET" && e.querySelector("legend") && txt(e.querySelector("legend")) === "Map layers" ? "map"
+      : e.tagName === "H2" ? ({ "Floods and forecasts": "cond", "Units": "map", "Download data": "about" })[txt(e)] || null : null;
+    const box = { flow: [], map: [], cond: [], about: [] }; let cur = "flow"; const seen = new Set();
+    for (const e of kids.slice(at + 1)) { const m = mark(e); if (m) { cur = m; seen.add(txt(e)); } box[cur].push(e); }
+    if (seen.size < 4) return;          // not the panel this was written for: leave it as it is
+    const h2 = head.querySelector("h2"); if (h2) h2.textContent = "Settings";
+    const tl = doc.createElement("div"); tl.className = "settabs"; tl.id = "settabs"; tl.setAttribute("role", "tablist"); tl.setAttribute("aria-label", "Settings sections");
+    tl.innerHTML = TABS.map(([k, n], i) => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="tp-${k}" aria-selected="${i ? "false" : "true"}" tabindex="${i ? -1 : 0}">${n}</button>`).join("");
+    head.after(tl); let prev = tl;
+    TABS.forEach(([k], i) => {
+      const tp = doc.createElement("div"); tp.className = "tabpanel"; tp.id = "tp-" + k; tp.setAttribute("role", "tabpanel"); tp.setAttribute("aria-labelledby", "tab-" + k); tp.hidden = i > 0; tp.tabIndex = 0;
+      if (k === "flow") { const h = doc.createElement("h2"); h.textContent = "River flow"; tp.appendChild(h); }
+      box[k].forEach((e) => tp.appendChild(e)); prev.after(tp); prev = tp;
+    });
+    const tabs = [...tl.querySelectorAll('[role="tab"]')];
+    function pickTab(t, focus) {
+      for (const x of tabs) { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; const q = $("tp-" + x.dataset.tab); if (q) q.hidden = !on; }
+      if (focus) t.focus();
+      const l = t.offsetLeft, r = l + t.offsetWidth; if (l < tl.scrollLeft) tl.scrollLeft = l - 8; else if (r > tl.scrollLeft + tl.clientWidth) tl.scrollLeft = r - tl.clientWidth + 8;
+      p.scrollTop = 0; store("wsSetTab", t.dataset.tab);
+    }
+    tl.addEventListener("click", (e) => { const t = e.target.closest('[role="tab"]'); if (t) pickTab(t); });
+    tl.addEventListener("keydown", (e) => {
+      const i = tabs.indexOf(doc.activeElement); if (i < 0) return;
+      const k = e.key, n = k === "ArrowRight" ? i + 1 : k === "ArrowLeft" ? i - 1 : k === "Home" ? 0 : k === "End" ? tabs.length - 1 : null;
+      if (n === null) return; e.preventDefault(); pickTab(tabs[(n + tabs.length) % tabs.length], true);          // selection follows focus (Google tabs guide)
+    });
+    const st = tabs.find((x) => x.dataset.tab === store("wsSetTab")); if (st && st !== tabs[0]) pickTab(st);
+    L.setTab = (k) => { const t = tabs.find((x) => x.dataset.tab === k); if (t) pickTab(t); };
+  });
+
+  // ---------- map pointers: drags (F2, F3) and taps (F5) ----------
+  const map = $("map"), ptr = new Map(); let moved = false, multi = false, wheelT = 0;          // multi: a second finger touched in this gesture, so it is never a tap (review 12 17 26)
+  const sheet = () => H.dataset.lay === "sheet";
+  map.addEventListener("pointerdown", (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY, performance.now()]); if (ptr.size === 1) moved = multi = false; else { multi = true; panStart(); } });
+  map.addEventListener("pointermove", (e) => { const a = ptr.get(e.pointerId); if (a && !moved && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 8) { moved = true; panStart(); } });
+  const up = (e) => {
+    const a = ptr.get(e.pointerId); if (!a) return; ptr.delete(e.pointerId);
+    if (ptr.size) return;
+    if (moved || multi) { panEnd(); return; }
+    if (e.type === "pointerup" && e.target === map && Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 8 && performance.now() - a[2] < 500) safe(() => groundTap(e));
+  };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  map.addEventListener("wheel", () => { panStart(); clearTimeout(wheelT); wheelT = setTimeout(panEnd, 350); }, { passive: true });
+
+  // ---------- F2 boxes out of the way ----------
+  let panOn = false, panSnap = null;
+  function panStart() {
+    hideGround();          // also drops a USGS reading still on its way, so it can't reopen the box
+    if (!sheet()) return;
+    const cw = $("cardwrap");
+    if (cw && !cw.hidden && L.snap && L.snap !== "peek" && L.setSnap) { panSnap = L.snap; L.setSnap("peek"); }
+    if (!panOn) { panOn = true; H.dataset.shpan = "1"; }
+  }
+  function panEnd() { if (panOn && sheet()) H.dataset.shpanend = "1"; }          // the strip goes once the move ends (shell.js resizes the map)
+  function panClear() { panOn = false; panSnap = null; delete H.dataset.shpan; delete H.dataset.shpanend; }
+  function panBack() { const s = panSnap; panClear(); if (s && L.setSnap) L.setSnap(s); }
+  safe(() => {
+    const grip = $("shgrip");          // the sheet handle: the first press after a move brings the sheet back where it was
+    if (grip) grip.addEventListener("click", (e) => { if (!panOn) return; const had = !!panSnap; panBack(); if (had) e.stopImmediatePropagation(); }, true);
+    const b = doc.createElement("button"); b.type = "button"; b.id = "shstripshow"; b.textContent = "Elevation graph"; doc.body.appendChild(b);
+    b.addEventListener("click", panBack);
+    const w = W(); if (w && w.HOOKS && w.HOOKS.drop) w.HOOKS.drop.push(() => panClear());
+    addEventListener("wsshell", () => { if (!sheet()) panClear(); });
+    // the visitor opened the card another way (dragged the handle, a key, focus moved into it): the move is over, the strip comes back (review 12 28 26)
+    const cw = $("cardwrap"); if (cw) new MutationObserver(() => { if (panOn && !cw.hidden && cw.dataset.snap !== "peek") panClear(); }).observe(cw, { attributes: true, attributeFilter: ["data-snap"] });
+  });
+
+  // ---------- F3 the map can't get lost ----------
+  safe(() => {
+    const w = W(); if (!w || !w.HOOKS || !w.HOOKS.frame || !w.controls || !w.camera || !w.D) return;
+    const hx = w.D.wkm / 2, hz = w.D.hkm / 2;
+    w.HOOKS.frame.push((dt) => {
+      const c = w.controls, t = c.target; if (!c.enabled || !t) return;
+      // 12 17 26: zoomed out, the limit closes in (a corner of the frame in the middle of a phone screen left 22% of the map in view)
+      const cam = w.camera, V = cam.position.distanceTo(t) * Math.tan((cam.fov || 45) * Math.PI / 360) * Math.min(1, cam.aspect || 1), cut = 0.7 * Math.max(0, V - 0.25 * hx);
+      const lx = Math.max(0.35 * hx, hx - cut), lz = Math.max(0.35 * hz, hz - cut);
+      const held = ptr.size > 0, k = held ? 1.25 : 1;          // held: a hard stop a quarter frame out; let go: ease back to the edge
+      let dx = Math.min(lx * k, Math.max(-lx * k, t.x)) - t.x, dz = Math.min(lz * k, Math.max(-lz * k, t.z)) - t.z;
+      if (!held) { const e = 1 - Math.exp(-6 * Math.min(dt || 0.016, 0.1)); if (Math.abs(dx) > 1e-3) dx *= e; if (Math.abs(dz) > 1e-3) dz *= e; }
+      if (!dx && !dz) return;
+      t.x += dx; t.z += dz; w.camera.position.x += dx; w.camera.position.z += dz;
+    });
+    L.rein = { hx, hz };
+  });
+
+  // ---------- F5 ground height and peaks ----------
+  // Published summit heights (read 12 12 26 from the English Wikipedia infobox of each peak, which cites them; the same list
+  // as the MapLibre prototype's PEAKS):
+  //   Mount McLoughlin 42.444472, -122.315620 (GNIS); 9,493 ft / 2,893 m NAVD88, NGS datasheet NZ1067
+  //   Mount Ashland 42.080739, -122.716878; 7,532 ft / 2,296 m NAVD88, NGS datasheet NZ1080 ("Ashland Pk Reset")
+  //   Grizzly Peak 42.269584, -122.616436 (GNIS 1121450); 5,922 ft / 1,805 m NGVD29, BLM Grizzly Peak Trail page
+  //   Pilot Rock 42.030560, -122.560830 (GNIS 1125380); 5,910 ft / 1,801 m, BLM "Pilot Rock"
+  //   Wagner Butte 42.118330, -122.774440; 7,251 ft / 2,210 m, GNIS 1158534
+  // https://en.wikipedia.org/wiki/Mount_McLoughlin , /Mount_Ashland , /Grizzly_Peak_(Oregon) , /Pilot_Rock_(Oregon) , /Wagner_Butte
+  const PEAKS = [{ n: "Mt. McLoughlin", lon: -122.315620, lat: 42.444472, m: 2893, ft: 9493, src: "NGS" }, { n: "Mt. Ashland", lon: -122.716878, lat: 42.080739, m: 2296, ft: 7532, src: "NGS" },
+    { n: "Wagner Butte", lon: -122.774440, lat: 42.118330, m: 2210, ft: 7251, src: "USGS GNIS" }, { n: "Grizzly Peak", lon: -122.616436, lat: 42.269584, m: 1805, ft: 5922, src: "BLM" },
+    { n: "Pilot Rock", lon: -122.560830, lat: 42.030560, m: 1801, ft: 5910, src: "BLM" }];
+  const nearPeak = (lon, lat, within) => {
+    let best = null, bd = within;
+    for (const P of PEAKS) { const d = Math.hypot((P.lon - lon) * 111320 * Math.cos(lat * Math.PI / 180), (P.lat - lat) * 110574); if (d < bd) { bd = d; best = P; } }
+    return best ? { P: best, d: bd } : null;
+  };
+  Object.assign(L, { PEAKS, nearPeak });
+  let gBox = null, gText = null, gSeq = 0, tapT = -1e9, terrain = null, ray = null;
+  safe(() => {
+    gBox = doc.createElement("div"); gBox.id = "shground"; gBox.className = "box"; gBox.setAttribute("role", "status"); gBox.hidden = true;
+    gText = doc.createElement("div"); gText.className = "shground-text"; gBox.appendChild(gText);
+    const x = doc.createElement("button"); x.type = "button"; x.textContent = "X"; x.setAttribute("aria-label", "Close the ground height"); gBox.appendChild(x);
+    x.addEventListener("click", () => { hideGround(); map.focus({ preventScroll: true }); });          // a USGS reading that lands after Close does not reopen the box
+    doc.body.appendChild(gBox);
+    addEventListener("wsmode", (e) => { if (e.detail && e.detail.mode === "play") hideGround(); });
+    map.addEventListener("keydown", (e) => { if (/^(Arrow|Page)|^[+=-]$/.test(e.key)) hideGround(); });
+    const w = W(); if (w && w.HOOKS && w.HOOKS.drop) w.HOOKS.drop.push(() => { if (performance.now() - tapT > 600) hideGround(); });          // a leaf from a search, not from this tap: the box is about the old spot
+  });
+  function pick(e) {          // the engine's own raycast (pickUV), against its terrain mesh: u, v of the page frame
+    const w = W(), T = window.THREE; if (!w || !T || !w.scene || !w.camera) return null;
+    if (terrain && terrain.parent !== w.scene) terrain = null;          // the terrain mesh was replaced
+    if (!terrain) terrain = w.scene.children.find((o) => o.isMesh && o.geometry && o.geometry.type === "PlaneGeometry" && o.geometry.parameters && Math.abs(o.geometry.parameters.width - w.D.wkm) < 1e-6) || null;
+    if (!terrain) return null; if (!ray) ray = new T.Raycaster();
+    const r = map.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), w.camera);
+    const hit = ray.intersectObject(terrain)[0]; return hit && hit.uv ? [hit.uv.x, 1 - hit.uv.y] : null;
+  }
+  function hideGround() { gSeq++; if (gBox) gBox.hidden = true; }
+  function groundTap(e) {
+    if (!gBox || L.mode === "play") return;
+    tapT = performance.now();
+    const w = W(), uv = pick(e); if (!uv || !w.uvToLonLat || !w.heightUV) return;
+    const [lon, lat] = w.uvToLonLat(uv[0], uv[1]), mesh = w.heightUV(uv[0], uv[1]), seq = ++gSeq;
+    const cell = w.D && w.D.mesh ? w.D.wkm * 1000 / Math.max(1, w.D.mesh.w - 1) : 0;
+    const pk = nearPeak(lon, lat, Math.max(600, cell * 1.5));
+    const peak = pk ? `<p class="small">${esc(pk.P.n)} summit: ${f0(pk.P.m)} m (${f0(pk.P.ft)} ft, ${esc(pk.P.src)}), ${f0(pk.d)} m from your tap.</p>` : "";
+    const meshLine = `map terrain ${mft(mesh)} (USGS 3DEP resampled to cells about ${f0(cell)} m, so peaks read low)`;
+    const draw = (main, how) => { gText.innerHTML = `<p class="shground-main">Ground here: <b>${f0(main)} m</b> (${f0(main * 3.28084)} ft)</p><p class="small">${how}</p>` + peak; gBox.hidden = false; };
+    draw(mesh, `True height, not exaggerated: ${meshLine}. Reading USGS 3DEP 1 m...`);
+    window.__ground = { lon, lat, mesh, epqs: null, peak: pk && pk.P.n, d: pk && pk.d };
+    fetch(`https://epqs.nationalmap.gov/v1/json?x=${lon.toFixed(6)}&y=${lat.toFixed(6)}&wkid=4326&units=Feet&includeDate=false`)
+      .then((r) => r.json()).then((j) => {
+        const ft = parseFloat(j.value); if (seq !== gSeq || !(ft > -1000)) throw new Error("no value");
+        const m = ft * 0.3048; window.__ground.epqs = m;
+        draw(m, `True height, not exaggerated: USGS 3DEP 1 m (EPQS), read live ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}, NAVD88. ${meshLine[0].toUpperCase() + meshLine.slice(1)}.`);
+      }).catch(() => { if (seq === gSeq) draw(mesh, `True height, not exaggerated: ${meshLine}. The USGS 1 m reading could not be loaded.`); });
+  }
+  // peak labels: drawn like the engine's place names (#labels), with their published height; hidden with Place names, and placed by the
+  // engine's own no-overlap pass (after towns, before reservoirs, snow, roads, lakes and streams)
+  safe(() => {
+    const w = W(), T = window.THREE, lb = $("labels"); if (!w || !T || !lb || !w.addLabels || !w.lonlatToUV || !w.heightUV || !w.D) return;
+    const pk = [], up = 0.45 * (parseFloat(getComputedStyle(H).fontSize) || 16);          // .lbl.pk translate in shell.css: the triangle sits on the point
+    for (const P of PEAKS) {
+      const uv = w.lonlatToUV(P.lon, P.lat); if (!uv || uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue;
+      const el = doc.createElement("span"); el.className = "lbl pk"; el.textContent = P.n;
+      const s = doc.createElement("span"); s.className = "pkel"; s.textContent = `${P.m.toLocaleString("en-US")} m · ${P.ft.toLocaleString("en-US")} ft`; el.appendChild(s);
+      lb.appendChild(el); pk.push({ el, k: "pk", up, p: new T.Vector3((uv[0] - 0.5) * w.D.wkm, w.heightUV(uv[0], uv[1]) / 1000 * w.D.vex, (uv[1] - 0.5) * w.D.hkm), P });
+    }
+    if (!pk.length) return;
+    window.__peakLabels = pk;
+    w.addLabels(pk);
+  });
+  window.__pan = { start: panStart, end: panEnd, back: panBack, clear: panClear, state: () => ({ panOn, panSnap }) };
+})();

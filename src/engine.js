@@ -609,8 +609,12 @@
     pctx.fillText(UN.m(hmin), 4, h - padB);
     const dl = `${UN.km(maxD)} to ${D.milestones[0].label}`;
     pctx.fillText(dl, Math.max(padL, w - 10 - pctx.measureText(dl).width), h - 4);
-    let lastName = null;
-    P.forEach((p) => { if (p.name && p.name !== lastName && X(p.d) < w - 120) { pctx.fillStyle = "#8fb3c9"; pctx.fillText(p.name, X(p.d) + 3, h - 4); } if (p.name) lastName = p.name; });
+    // 2.9.0 (phone test 12 12 26): a name is drawn only where it clears the one before it and the distance label ("Bear CreeRogue River")
+    let lastName = null, nameEnd = -Infinity; const dlX = Math.max(padL, w - 10 - pctx.measureText(dl).width), drawn = [];
+    P.forEach((p) => { if (p.name && p.name !== lastName) { const x = X(p.d) + 3, tw = pctx.measureText(p.name).width;
+      if (x >= nameEnd + 10 && x + tw <= dlX - 10) { pctx.fillStyle = "#8fb3c9"; pctx.fillText(p.name, x, h - 4); nameEnd = x + tw; drawn.push([Math.round(x), Math.round(x + tw), p.name]); } }
+      if (p.name) lastName = p.name; });
+    window.__stripLabels = { names: drawn, dist: [Math.round(dlX), Math.round(dlX + pctx.measureText(dl).width)] };
     // leaf marker
     let ld = null;
     if (L.ovT < 1 && L.overland.length > 1) ld = 0;
@@ -858,9 +862,11 @@
     $("rainhere").textContent = `Radar rain at your spot, last ${state.rain} hours: ${txt} (NOAA MRMS, radar only, loaded ${state.rainAt || "now"}).`;
   }
 
-  const PRI = { t: 0, cr: 1, cs: 1, r: 2, l: 3, s: 4, k: 4, g: 5 };
+  const PRI = { t: 0, pk: 0.5, cr: 1, cs: 1, r: 2, l: 3, s: 4, k: 4, g: 5 };
   const allLabels = labelEls.concat(gaugeEls, condEls).sort((a, b) => PRI[a.k] - PRI[b.k]);
   window.addEventListener("resize", () => allLabels.forEach((L) => (L.w = 0)));
+  // 2.9.0: shell.js adds its peak labels here, so they take part in the same no-overlap pass. L.up: px from the label's top to its map point
+  const addLabels = (a) => { allLabels.push(...a); allLabels.sort((x, y) => PRI[x.k] - PRI[y.k]); };
   const tmpV = new THREE.Vector3();
   function placeLabels() {
     const w = canvas.clientWidth, h = canvas.clientHeight; const placed = [];
@@ -870,7 +876,7 @@
       const x = (tmpV.x + 1) / 2 * w, y = (1 - tmpV.y) / 2 * h;
       if (vis) {
         if (!L.w) { L.el.style.display = ""; L.w = L.el.offsetWidth + 4; L.h = L.el.offsetHeight + 2; }
-        const r = [x - L.w / 2, y - L.h / 2, x + L.w / 2, y + L.h / 2];
+        const up = L.up === undefined ? L.h / 2 : L.up, r = [x - L.w / 2, y - up, x + L.w / 2, y - up + L.h];
         if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) vis = false; else placed.push(r);
       }
       L.el.style.display = vis ? "" : "none";
@@ -1207,7 +1213,7 @@
   baseImg.src = "data:image/jpeg;base64," + D.tex;
   // shared with extras.js and play.js (and handy for testing). v2.7 adds for play.js: camera, controls, scene, renderer,
   // leafSprite (the moving leaf), leafPoints() (the leaf's route with distance and time) and HOOKS.frame
-  window.__shed = { camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
+  window.__shed = { addLabels, camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
     UN, esc, A, LINK, fmtWhen, fmtDay, fmtT, travel, ovSec, MONTHS, doy, gaugeRatio,
     usgsItems, usgsLatest, usgsIds,
     snap: () => { renderer.render(scene, camera); return canvas.toDataURL("image/jpeg", 0.85); }, get US() { return US; }, refresh, showCard, pointOnSeg, segPts, XY, kmPerU, kmPerV, condVals, CND };

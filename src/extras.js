@@ -770,14 +770,18 @@
   $("textclose").addEventListener("click", () => $("textdlg").close());
 
   // ---------- 7d. report a correction ----------
-  const CORRECTIONS_EMAIL = "";       // set when the pages are published; until then the report is copied for pasting
+  const CORRECTIONS_EMAIL = "watershed@benthebuilderinc.com";       // 2.9.0: alias forwarding to ben@ (Ben, 12 12 26); empty = copy for pasting
   $("fixopen").addEventListener("click", () => { $("fixmsg").textContent = ""; $("fixdlg").showModal(); });
   $("fixclose").addEventListener("click", () => $("fixdlg").close());
   $("fixsend").addEventListener("click", async () => {
     const L = state.leaf;
     const body = `Correction for the ${D.name} watershed page (version ${VERSION})\nWhat is wrong: ${$("fixwhat").value}\nWhat it should be, and your source: ${$("fixsrc").value}\n` +
       (L ? `Spot: ${L.lat.toFixed(5)}, ${L.lon.toFixed(5)}\n` : "") + `Page: ${location.href}\nSent ${now().toISOString()}`;
-    if (CORRECTIONS_EMAIL) { location.href = `mailto:${CORRECTIONS_EMAIL}?subject=${encodeURIComponent("Watershed page correction")}&body=${encodeURIComponent(body)}`; return; }
+    if (CORRECTIONS_EMAIL) {          // the note is copied too, for a visitor with no mail app (review 12 28 26)
+      let copied = false; try { await navigator.clipboard.writeText(body); copied = true; } catch (e) {}
+      $("fixmsg").textContent = `If your email app did not open, send ${copied ? "the note (it is copied)" : "this"} to ${CORRECTIONS_EMAIL}.` + (copied ? "" : `\n${body}`);
+      location.href = `mailto:${CORRECTIONS_EMAIL}?subject=${encodeURIComponent("Watershed page correction")}&body=${encodeURIComponent(body)}`; return;
+    }
     try { await navigator.clipboard.writeText(body); $("fixmsg").textContent = "Copied. Paste it into an email to Ben The Builder Inc."; }
     catch (e) { $("fixmsg").textContent = body; }
   });
@@ -819,6 +823,6 @@
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.8.1, 12 7 26";
+  const VERSION = "2.9.0, 12 28 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();

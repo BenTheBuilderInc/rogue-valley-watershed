@@ -92,4 +92,38 @@ html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child { fl
 html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child :is(#arealine, #nav) { display: none; }
 html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { html[data-lay] header.top, html[data-lay] #cardwrap { transition: none !important; } }
-@media print { #shdock, #shtip, #shhelp { display: none !important; } }
+@media print { #shdock, #shtip, #shhelp, #shground, #shstripshow { display: none !important; } }
+/* 2.9.0 (12 12 26) phone test fixes, shell.js. F1 Settings tabs (#settabs, built by shell.js): one scrolling row that stays at the top of the panel */
+html[data-lay] #settabs { display: flex; gap: .25rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; margin: .2rem 0 .6rem; padding-block-end: .1rem; border-block-end: 1px solid var(--line); position: sticky; inset-block-start: -.6rem; z-index: 1; background: #0e141b; }
+html[data-lay="sheet"] #settabs { inset-block-start: var(--shtabs, 2.75rem); }
+html[data-lay] #settabs [role="tab"] { position: relative; flex: none; min-block-size: 2.75rem; padding: .35rem .6rem; border: 0; border-radius: .4rem .4rem 0 0; background: transparent; color: var(--text); font-size: 1rem; }
+html[data-lay] #settabs [role="tab"][aria-selected="true"] { color: var(--accent); }
+html[data-lay] #settabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset: auto .4rem 0; border-block-end: 3px solid var(--accent); }
+html[data-lay] #settabs [role="tab"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+html[data-lay] .tabpanel[hidden] { display: none; }
+/* F2: while the map moves on a sheet layout (html[data-shpan]) the stream card goes to its peek; once the move ends the bottom
+   strip is hidden (hiding it resizes the map, which would stall a drag in progress) and "Elevation graph" brings it back */
+#shstripshow { display: none; }
+html[data-lay="sheet"][data-shpanend] #strip { display: none; }
+html[data-lay="sheet"][data-shpanend] body.hasleaf:not(:has(#cardwrap:not([hidden]))) #shstripshow { display: block; position: fixed; inset: auto auto calc(var(--shdock) + .6rem) .5rem; z-index: 3; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 2rem; box-shadow: 0 .3rem 1rem rgba(0,0,0,.45); }
+/* F5: the ground height of the last map tap, in a box over the map. Sheet: just under the top row (under the sheet when it is
+   pulled up). Side and fixed: top left of the map, beside the side panel. Play keeps its own read-outs there. */
+#shground { display: none; }
+html[data-lay] #shground:not([hidden]) { display: flex; align-items: flex-start; gap: .5rem; border-color: var(--accent); position: fixed; z-index: 3; max-inline-size: 30rem; box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.45); }
+html[data-lay="sheet"] #shground { inset: calc(var(--shtopS, 4rem) + .3rem) .4rem auto .4rem; }
+html[data-lay="side"] #shground, html[data-lay="fixed"] #shground { inset: .6rem auto auto calc(var(--shw) + .8rem); }
+html[data-lay="side"][data-fold="1"] #shground { inset-inline-start: .6rem; }
+html[data-lay][data-mode="play"] #shground { display: none; }
+/* 12 17 26: a drag or tap on the box goes through to the map under it (it covered the map drag on a phone); only its X takes presses */
+html[data-lay] #shground { pointer-events: none; }
+html[data-lay] #shground button { pointer-events: auto; }
+html[data-lay] #shground .shground-text { flex: 1; min-inline-size: 0; }
+html[data-lay] #shground p { margin: 0 0 .2rem; }
+html[data-lay] #shground .shground-main { font-size: 1.15rem; }
+html[data-lay] #shground .shground-main b { color: var(--accent); }
+html[data-lay] #shground button { flex: none; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+/* F5 peak labels (#labels): the triangle, not the middle of the label, sits on the summit */
+html[data-lay] .lbl.pk { color: #fff3dc; font-weight: 600; text-align: center; line-height: 1.15; translate: -50% -.45rem; }
+html[data-lay] .lbl.pk::before { content: "\25B2"; display: block; font-size: .7rem; color: #ffd9a0; }
+html[data-lay] .lbl.pk .pkel { display: block; font-size: .72rem; font-weight: 400; color: #ffe2aa; }
+

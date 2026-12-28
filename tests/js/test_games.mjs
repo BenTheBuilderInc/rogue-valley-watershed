@@ -13,6 +13,10 @@
 //    what-if settings and the flows come back unchanged. D6 badges: stored once, junk-safe, counts. D7 detective: cases
 //    have the detection point downstream, at least 3 h and 2 forks; the source is "found", other spots are judged
 //    never / near / far / branch consistently with the Jobson times; scores fall with guesses. Text EN/ES has no NaN.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
 export async function gameChecks({ key, E, P, api, D, check, assert, words, pts }) {
   const Gm = P.games; if (!Gm) { check(`${key}: G0 games present`, () => { throw new Error("__play.games missing"); }); return; }
   const S = api.S, NIN = api.NIN, store = E.ctx.localStorage;
@@ -107,6 +111,69 @@ export async function gameChecks({ key, E, P, api, D, check, assert, words, pts 
     Gm.GM.now = null;
     return `circle ${A.r.toFixed(1)} km, time ${api.fmtT(t1)}, outside drop tested ${outN}`;
   });
+
+  // L1 (12 7 26) shared leaderboard and report link behind the endpoint switch (EP, set by build_pages.py REPORTS_ENDPOINT).
+  // Empty: no score request, no list, no report link, the local-only note. Set (fake fetch): the day's list is read and
+  // shown escaped; a new best is posted with only ws/day/t/lat/lon/nick; what-if, past-day or no live flows -> not sent;
+  // 429 -> message; Explore links this page's report form (EN/ES). Also: the Worker's circle table (../Watershed visitor
+  // reports 12 3 26/worker/src/d3table.js) still matches d3Area here (it is made from this play.js; skipped if absent).
+  await (async () => {
+    const name = `${key}: L1 leaderboard and report link (endpoint switch)`;
+    const wait = async () => { for (let k = 0; k < 6; k++) await new Promise((r) => setImmediate(r)); };
+    let drift = "worker table not found (skipped)"; const Q0 = Float64Array.from(api.state.Q), st0 = { live: api.state.live, liveAt: api.state.liveAt, liveOk: api.state.liveOk, liveTried: api.state.liveTried, mode: api.state.mode };
+    try {
+      const xpan = () => (E.els.stage.children || []).find((c) => c.id === "xpanel");
+      // endpoint empty
+      assert(Gm.EP === "", `EP not empty in src (${Gm.EP})`);
+      const f0 = E.fetches.length; Gm.GM.now = new Date("2026-12-07T20:00:00Z"); store.removeItem("wsFast");
+      Gm.d3Start(); const A = Gm.G3.area; api.dropLeaf(A.u, A.v, "d3"); await wait();
+      assert(!E.fetches.slice(f0).some((u) => /api\/scores/.test(u)), "empty endpoint fetched scores");
+      let h = draw("en"); assert(!/Top 20/.test(h) && /not built yet/.test(h) && !/g3nick/.test(h), "empty endpoint: leaderboard shown or local note missing");
+      P.openX(true); let xh = (xpan() || {}).innerHTML || ""; assert(xh && !/xrep|report form/i.test(xh), "empty endpoint: report link shown"); P.openX(false);
+      Gm.d3Stop();
+      // endpoint set, fake service
+      const calls = []; let status = 201;
+      Gm.GM.fetch = async (u, o) => { calls.push({ u, o }); if (o && o.method === "POST") return { ok: status < 300, status, json: async () => (status < 300 ? { ok: true, id: "x", rank: 3 } : { ok: false, error: "rate_limit" }) };
+        return { ok: true, status: 200, json: async () => ({ ok: true, scores: [{ rank: 1, t: 3600, nick: [0, 1] }, { rank: 2, t: 7200, nick: null }, { rank: 3, t: "<b>x</b>", nick: ["<i>", 2] }, { rank: 4, t: 9000, nick: [99, 0] }] }) }; };
+      Gm.EP = "https://lb.test"; store.removeItem("wsFast"); store.removeItem("wsNick");
+      const live = {}; for (const G of D.gauges) { const m = Gm.medToday(G); if (m > 0) live[G.id] = m; } E.setLive(live);
+      assert(Object.keys(live).length === 0 || Gm.lbFair(), "live flows not counted as fair");
+      Gm.d3Start(); await Gm.lbLoad(Gm.G3.area);
+      const g = calls.find((c) => !c.o || c.o.method !== "POST"); assert(g && g.u === `https://lb.test/api/scores?ws=${key}&day=2026-12-07`, `list URL ${g && g.u}`);
+      h = draw("en"); assert(/Top 20 on 2026-12-07/.test(h) && /Swift Salmon/.test(h) && !/<b>x<\/b>|<i>/.test(h), "list not shown or not escaped");
+      assert(Gm.LB.list.length === 3 && Gm.LB.list[2].nick === null, "junk rows not dropped / bad nick kept");
+      const hes = draw("es"); assert(/Salmón Veloz/.test(hes) && /Los 20 mejores/.test(hes), "Spanish list");
+      store.setItem("wsNick", JSON.stringify({ n: [2, 3] }));
+      const fair = Gm.lbFair();
+      if (fair) {
+        const n0 = calls.length; api.dropLeaf(Gm.G3.area.u, Gm.G3.area.v, "d3"); await wait();
+        const p = calls.slice(n0).find((c) => c.o && c.o.method === "POST"); assert(p, "new best not posted");
+        const b = JSON.parse(p.o.body); assert(p.u === "https://lb.test/api/scores" && Object.keys(b).sort().join() === "day,lat,lon,nick,t,ws", `post ${p.u} ${p.o.body}`);
+        assert(b.ws === key && b.day === "2026-12-07" && Number.isInteger(b.t) && b.t > 0 && Math.abs(b.t - Gm.G3.tries[Gm.G3.tries.length - 1]) <= 0.5 && b.nick.join() === "2,3", `body ${p.o.body}`);
+        assert(/number 3 today/.test(Gm.LB.sent), `sent message ${Gm.LB.sent}`);
+        const n1 = calls.length; api.dropLeaf(Gm.G3.area.u, Gm.G3.area.v, "d3"); await wait();
+        assert(!calls.slice(n1).some((c) => c.o && c.o.method === "POST"), "a time that is not a new best was posted");
+        status = 429; store.removeItem("wsFast"); api.dropLeaf(Gm.G3.area.u, Gm.G3.area.v, "d3"); await wait(); assert(/Too many/.test(Gm.LB.sent), `429 message ${Gm.LB.sent}`); status = 201;
+        P.setWI("storm", 3); const n2 = calls.length; store.removeItem("wsFast"); api.dropLeaf(Gm.G3.area.u, Gm.G3.area.v, "d3"); await wait();
+        assert(!calls.slice(n2).some((c) => c.o && c.o.method === "POST") && /live flows/.test(Gm.LB.sent), "what-if time was posted"); P.resetWI();
+      }
+      api.state.liveOk = false; assert(!Gm.lbFair(), "typical-month flows counted as fair");
+      P.openX(true); xh = (xpan() || {}).innerHTML || ""; const href = "reports/" + encodeURIComponent(`Watershed visitor reports ${D.name} 12 3 26.html`);
+      assert(xh.includes(`href="${href}"`) && /Report a creek/.test(xh), `report link ${href}`);
+      P.lang = "es"; assert(Gm.repHref().endsWith(encodeURIComponent(" Spanish 12 3 26.html")), "Spanish report link"); P.lang = "en"; P.openX(false);
+      // the Worker's circle table
+      const tbl = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "Watershed visitor reports 12 3 26", "worker", "src", "d3table.js");
+      if (fs.existsSync(tbl)) {
+        const { D3 } = await import(pathToFileURL(tbl).href); const P3 = D3.pages[key]; assert(P3, "page not in the worker table");
+        let n = 0; for (let k = 0; k < D3.days; k += 37) { const day = new Date(Date.parse(D3.from + "T00:00:00Z") + k * 864e5).toISOString().slice(0, 10); const A2 = Gm.d3Area(day); const [lon, lat] = api.uvToLonLat(A2.u, A2.v);
+          assert(Math.abs(P3.c[2 * k] / 1e5 - lat) < 2e-5 && Math.abs(P3.c[2 * k + 1] / 1e5 - lon) < 2e-5 && Math.abs(P3.r - A2.r) < 1e-4, `worker circle for ${day} differs: run worker/scripts/make_d3_table.mjs`); n++; }
+        drift = `worker table matches ${n} sampled days`;
+      }
+      results(name, true, `empty: no request, no list, no link; set: list read and escaped, ${fair ? "new best posted, repeats/what-if/429 handled" : "NO live gauges: posting not exercised"}, report link; ${drift}`);
+    } catch (e) { results(name, false, String(e && e.message || e)); }
+    finally { Gm.GM.fetch = null; Gm.EP = ""; Gm.d3Stop(); Gm.GM.now = null; Gm.LB.list = null; Gm.LB.sent = ""; store.removeItem("wsNick"); P.resetWI(); Object.assign(api.state, st0); api.computeFlow();
+      check(`${key}: L1 flows restored after the leaderboard test`, () => { for (let i = 0; i < Q0.length; i++) assert(Math.abs(api.state.Q[i] - Q0[i]) <= 1e-9 * Math.max(1, Q0[i]), `flow ${i}`); return ""; }); }
+  })();
 
   check(`${key}: D4 salmon run`, () => {
     const O = Gm.OUTSEG; assert(O >= 0 && O < NIN && (S.dn[O] < 0 || S.dn[O] >= NIN), "outlet");

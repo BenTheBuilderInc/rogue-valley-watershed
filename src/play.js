@@ -26,6 +26,9 @@
   const span = Math.max(D.wkm, D.hkm), VEX = D.vex, MW = D.mesh.w, MH = D.mesh.h;
   const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
   const esc = W.esc;
+  // Visitor reports + leaderboard service (Cloudflare Worker, 12 7 26), set at build time from scripts/build_pages.py
+  // REPORTS_ENDPOINT. Empty: no leaderboard reads or posts and no report link; the page is exactly as before.
+  let EP = /*{{REPORTS}}*/"";
 
   // ---------- language (captions, voice and the flythrough buttons) ----------
   const TX = {
@@ -499,6 +502,7 @@
   const TX2 = {
     en: {
       explore: "Explore", exploreT: "Explore the watershed", close: "Close", langB: "Español", offNote: "Each of these is off until you use it.",
+      rep: "Report a creek", repI: "Seen a creek flowing, in pools or dry? Send what you saw, with a photo if you like. A person checks every report before it shows on the map; no name, email or exact spot is kept.", repGo: "Open the report form",
       race: "Leaf race", raceIntro: (n) => `Drop 2 to 4 leaves in different places. Which one leaves the map at ${n} first?`,
       raceAdd: "Pick spots", raceAdding: (k) => `Tap the map or search an address for leaf ${k} (up to 4).`, raceGo: "Start the race", raceAgain: "Race again", raceClear: "Clear",
       raceNeed: "Pick at least 2 spots first.", leafN: (k) => `Leaf ${k}`, cols: ["red", "yellow", "blue", "white"], raceT: (t) => `River time ${t}`,
@@ -535,6 +539,7 @@
     },
     es: {
       explore: "Explorar", exploreT: "Explora la cuenca", close: "Cerrar", langB: "English", offNote: "Nada de esto se activa hasta que lo uses.",
+      rep: "Reportar un arroyo", repI: "¿Viste un arroyo con agua corriente, en pozas o seco? Envía lo que viste, con una foto si quieres. Una persona revisa cada reporte antes de mostrarlo en el mapa; no se guarda nombre, correo ni el lugar exacto.", repGo: "Abrir el formulario",
       race: "Carrera de hojas", raceIntro: (n) => `Suelta de 2 a 4 hojas en lugares distintos. ¿Cuál sale primero del mapa en ${n}?`,
       raceAdd: "Elegir puntos", raceAdding: (k) => `Toca el mapa o busca una dirección para la hoja ${k} (hasta 4).`, raceGo: "Empezar la carrera", raceAgain: "Otra carrera", raceClear: "Borrar",
       raceNeed: "Primero elige al menos 2 puntos.", leafN: (k) => `Hoja ${k}`, cols: ["roja", "amarilla", "azul", "blanca"], raceT: (t) => `Tiempo en el río ${t}`,
@@ -620,7 +625,9 @@
   xbtn.addEventListener("click", () => openX(xp.hidden));
   if (ptog) ptog.addEventListener("click", () => { if (!xp.hidden) { xp.hidden = true; xbtn.setAttribute("aria-expanded", "false"); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !F && !xp.hidden) openX(false); });
-  const det = (id, title, body) => `<details id="${id}"${OPEN.has(id) ? " open" : ""}><summary>${esc(title)}</summary>${body}</details>`;
+  // the visitor report form of this watershed (built by build_pages.py into reports/ beside the pages when EP is set)
+  const repHref = () => "reports/" + encodeURIComponent(`Watershed visitor reports ${D.name}${lang === "es" ? " Spanish" : ""} 12 3 26.html`);
+  const det = (id, title, body) =>`<details id="${id}"${OPEN.has(id) ? " open" : ""}><summary>${esc(title)}</summary>${body}</details>`;
   const OPEN = new Set();
   function drawX() {
     xbtn.textContent = X().explore;
@@ -631,7 +638,8 @@
     xp.innerHTML = `<div class="panelhead"><h2>${esc(t.exploreT)}</h2><button type="button" id="xclose">${esc(t.close)}</button></div>
       <div class="row"><button type="button" id="xlang" lang="${lang === "en" ? "es" : "en"}">${esc(t.langB)}</button></div><p class="small">${esc(t.offNote)}</p>` +
       det("xd-tours", t.tours, toursHTML()) + det("xd-race", t.race, raceHTML()) + det("xd-wi", t.wi, wiHTML()) + det("xd-days", t.days, daysHTML()) +
-      det("xd-plume", t.plume, plumeHTML()) + det("xd-gauges", t.gauges, gaugesHTML()) + (tiltOk ? det("xd-tilt", t.tilt, tiltHTML()) : "");
+      det("xd-plume", t.plume, plumeHTML()) + det("xd-gauges", t.gauges, gaugesHTML()) + (tiltOk ? det("xd-tilt", t.tilt, tiltHTML()) : "") +
+      (EP && D.key ? det("xd-rep", t.rep, `<p class="small">${esc(t.repI)}</p><p><a id="xrep" href="${esc(repHref())}" target="_blank" rel="noopener">${esc(t.repGo)}</a></p>`) : "");
     $("xclose").addEventListener("click", () => { openX(false); if (xbtn.focus) xbtn.focus(); });
     $("xlang").addEventListener("click", () => { setLang(lang === "en" ? "es" : "en"); const b = $("xlang"); if (b && b.focus) b.focus(); });
     wireRace(); wireWI(); wireDays(); wirePlume(); wireGauges(); wireTours(); if (tiltOk) wireTilt();
@@ -1590,6 +1598,13 @@
       d3: "Fastest to the sea", d3I: (n) => `Drop leaves anywhere inside the circle. Which spot gets to ${n} fastest?`, d3Go: "Show today's circle", d3Pick: "Tap the map inside the circle.",
       d3Out: "That spot is outside the circle.", d3Try: (t) => `This leaf: ${t}`, d3Best: (t) => `Your best: ${t}`, d3New: "New best!", stop: "Stop",
       d3B: "Best times are kept on this device only; a shared leaderboard needs the score server, not built yet.",
+      lbB: "When you beat your best, the time goes to a shared list for this page and day. Nothing personal is sent: no name unless you pick a made-up one below. Best times also stay on this device.",
+      lbT: (d) => `Top 20 on ${d} (everyone)`, lbNone: "No times yet. Be the first!", lbLoad: "Loading the shared list...", lbErr: "The shared list could not be loaded just now.",
+      lbSent: (r) => `Sent to the shared list: number ${r} today.`, lbBusy: "Too many times sent from this place this hour. Your best is kept here; try later.", lbFail: "This time could not be sent to the shared list.",
+      lbFair: "Not sent to the shared list: it counts only today's live flows (no what-if, past day or changed flow).", nickL: "Your name on the list", nickNone: "no name", nickNew: "Pick a made-up name", nickOff: "No name", anon: "Player",
+      nickA: ["Swift", "Brave", "Happy", "Bright", "Bold", "Cheerful", "Strong", "Nimble", "Free", "Kind", "Patient", "Noble", "Gentle", "Great", "Lively", "Clever"],
+      nickB: ["Otter", "Salmon", "Heron", "Beaver", "Trout", "Kingfisher", "Frog", "Dipper", "Newt", "Crayfish", "Duck", "Turtle", "Osprey", "Mink", "Dragonfly", "Lamprey"],
+      nick: (a, b) => `${a} ${b}`,
       d4: "Salmon run", d4I: (n) => `Swim a salmon up from ${n} to its spawning creek (green marker). At each fork pick a branch. Fast water, partial barriers, low and warm water cost energy; blocked barriers send you back.`,
       sea: "the Pacific", edge: "where this map's river leaves the map", d4Go: "Start the run", d4New: "Another creek", d4Long: "Long run (past the removed dams)", d4T: (n) => `Spawning creek: ${n}`, energy: "Energy",
       fork: "Which way upstream?", back: "Turn back downstream", dead: "Dead end: no way further up. Turn back.", block: (n) => `Blocked: ${n} stops fish. Back to the fork.`,
@@ -1627,6 +1642,13 @@
       d3: "El más rápido al mar", d3I: (n) => `Suelta hojas donde quieras dentro del círculo. ¿Qué punto llega antes a ${n}?`, d3Go: "Mostrar el círculo de hoy", d3Pick: "Toca el mapa dentro del círculo.",
       d3Out: "Ese punto está fuera del círculo.", d3Try: (t) => `Esta hoja: ${t}`, d3Best: (t) => `Tu mejor tiempo: ${t}`, d3New: "¡Nuevo récord!", stop: "Parar",
       d3B: "Los mejores tiempos se guardan solo en este aparato; una tabla compartida necesita el servidor de puntos, aún no hecho.",
+      lbB: "Cuando mejoras tu récord, el tiempo va a una lista compartida de esta página y este día. No se envía nada personal: ningún nombre, salvo uno inventado que elijas abajo. Los récords también quedan en este aparato.",
+      lbT: (d) => `Los 20 mejores del ${d} (todos)`, lbNone: "Aún no hay tiempos. ¡Sé el primero!", lbLoad: "Cargando la lista compartida...", lbErr: "No se pudo cargar la lista compartida ahora.",
+      lbSent: (r) => `Enviado a la lista compartida: puesto ${r} de hoy.`, lbBusy: "Se enviaron demasiados tiempos desde este lugar en esta hora. Tu récord queda aquí; prueba más tarde.", lbFail: "No se pudo enviar este tiempo a la lista compartida.",
+      lbFair: "No se envió a la lista compartida: solo cuenta con los caudales en vivo de hoy (sin ¿y si?, día pasado ni caudal cambiado).", nickL: "Tu nombre en la lista", nickNone: "sin nombre", nickNew: "Elegir un nombre inventado", nickOff: "Sin nombre", anon: "Jugador",
+      nickA: ["Veloz", "Valiente", "Feliz", "Brillante", "Audaz", "Alegre", "Fuerte", "Ágil", "Libre", "Amable", "Paciente", "Noble", "Gentil", "Grande", "Vivaz", "Sagaz"],
+      nickB: ["Nutria", "Salmón", "Garza", "Castor", "Trucha", "Martín pescador", "Rana", "Mirlo acuático", "Tritón", "Cangrejo de río", "Pato", "Tortuga", "Águila pescadora", "Visón", "Libélula", "Lamprea"],
+      nick: (a, b) => `${b} ${a}`,
       d4: "Carrera del salmón", d4I: (n) => `Lleva un salmón río arriba desde ${n} hasta su arroyo de desove (marca verde). En cada bifurcación elige un brazo. El agua rápida, las barreras parciales y el agua baja o tibia cuestan energía; las barreras que bloquean te hacen volver.`,
       sea: "el Pacífico", edge: "donde el río de este mapa sale del mapa", d4Go: "Empezar", d4New: "Otro arroyo", d4Long: "Carrera larga (por las presas retiradas)", d4T: (n) => `Arroyo de desove: ${n}`, energy: "Energía",
       fork: "¿Por dónde río arriba?", back: "Volver río abajo", dead: "Sin salida: no se puede subir más. Vuelve.", block: (n) => `Bloqueado: ${n} detiene a los peces. De vuelta a la bifurcación.`,
@@ -1819,13 +1841,59 @@
     const L = W.state.leaf, t = Y(); if (!G3.on || !L) return null;
     if (!inArea(G3.area, L.u0, L.v0)) { G3.msg = t.d3Out; gRedraw("gd-d3"); return { out: true }; }
     const a = arrival(L); if (!a) return null; const nb = d3Record(G3.area, a.t, L.lat !== undefined ? L.lat : W.uvToLonLat(L.u0, L.v0)[1], L.lon !== undefined ? L.lon : W.uvToLonLat(L.u0, L.v0)[0]);
-    G3.tries.push(a.t); G3.msg = `${t.d3Try(W.fmtT(a.t))}${nb ? " · " + t.d3New : ""}`; badge("d", "d3"); gRedraw("gd-d3"); return { t: a.t, best: nb };
+    G3.tries.push(a.t); G3.msg = `${t.d3Try(W.fmtT(a.t))}${nb ? " · " + t.d3New : ""}`; badge("d", "d3");
+    if (EP && nb) { const ll = W.uvToLonLat(L.u0, L.v0); lbSend(G3.area, a.t, L.lat !== undefined ? L.lat : ll[1], L.lon !== undefined ? L.lon : ll[0]); }
+    gRedraw("gd-d3"); return { t: a.t, best: nb };
+  }
+  // ---- shared leaderboard (only with EP set): a new best on this device is sent; the day's top 20 is shown ----
+  // Sent only for today's live flows as everyone sees them (no what-if, past-day replay or flow slider). Nothing personal:
+  // page, day, time, drop point (the service rounds it to 0.001 degree and never shows it) and an optional made-up name =
+  // two indexes into the word lists above (no free text, so nothing to filter). The name choice is kept in wsNick.
+  const LB = { list: null, day: null, busy: false, err: "", sent: "", seq: 0 };
+  const lbFetch = (u, o) => (GM.fetch || fetch)(u, o);
+  const lbFair = () => !W.state.past && W.state.mode === "live" && !!W.state.liveOk && W.state.mult === 1 && !wiOn();
+  const nickOk = (n) => Array.isArray(n) && n.length === 2 && n.every((x) => Number.isInteger(x) && x >= 0 && x < 16);
+  const nickGet = () => { const n = store.get("wsNick", {}).n; return nickOk(n) ? n : null; };
+  const nickName = (n) => { const t = Y(); return nickOk(n) ? t.nick(t.nickA[n[0]], t.nickB[n[1]]) : t.anon; };
+  async function lbLoad(A) {
+    if (!EP || !A) return null; const seq = ++LB.seq; LB.busy = true; LB.err = ""; LB.day = A.day;
+    let list = null, err = "";
+    try {
+      const r = await lbFetch(`${EP}/api/scores?ws=${encodeURIComponent(D.key)}&day=${encodeURIComponent(A.day)}`, { cache: "no-store" });
+      const j = r && r.ok ? await r.json() : null; if (!j || !Array.isArray(j.scores)) throw new Error("bad");
+      list = j.scores.filter((s) => s && Number.isFinite(+s.t) && +s.t > 0).slice(0, 20).map((s) => ({ t: +s.t, nick: nickOk(s.nick) ? s.nick : null }));
+    } catch (e) { err = Y().lbErr; }
+    if (seq !== LB.seq) return null;
+    LB.busy = false; LB.list = list; LB.err = err; gRedraw("gd-d3"); return list;
+  }
+  async function lbSend(A, t, lat, lon) {
+    const y = Y(); if (!EP || !A) return null;
+    if (!lbFair()) { LB.sent = y.lbFair; return null; }
+    const body = { ws: D.key, day: A.day, t: Math.round(t), lat: +(+lat).toFixed(5), lon: +(+lon).toFixed(5), nick: nickGet() };
+    let res = null;
+    try {
+      const r = await lbFetch(`${EP}/api/scores`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => null);
+      res = r.ok && j && j.ok ? { rank: +j.rank } : { err: r.status === 429 ? y.lbBusy : y.lbFail };
+    } catch (e) { res = { err: y.lbFail }; }
+    LB.sent = res.err || (res.rank > 0 ? y.lbSent(res.rank) : ""); await lbLoad(A); gRedraw("gd-d3"); return res;
+  }
+  const lbHTML = (A) => {
+    const t = Y(), n = nickGet(), L = LB.day === (A && A.day) ? LB.list : null;
+    const msg = LB.busy ? t.lbLoad : LB.err || (L ? t.lbNone : "");      // nothing until the circle is shown (the list loads then)
+    const rows = L && L.length ? `<ol class="small">${L.map((s) => `<li>${esc(W.fmtT(s.t))} · ${esc(nickName(s.nick))}</li>`).join("")}</ol>` : msg ? `<p class="small">${esc(msg)}</p>` : "";
+    return `<h3>${esc(t.lbT(A ? A.day : pacDay()))}</h3>${LB.sent ? `<p role="status" class="small">${esc(LB.sent)}</p>` : ""}${rows}
+      <p class="small">${esc(t.nickL)}: <b>${esc(n ? nickName(n) : t.nickNone)}</b></p><div class="row"><button type="button" id="g3nick" class="mini">${esc(t.nickNew)}</button>${n ? `<button type="button" id="g3nonick" class="mini">${esc(t.nickOff)}</button>` : ""}</div><p class="small">${esc(t.lbB)}</p>`;
+  };
+  function lbWire() {
+    const a = $("g3nick"); if (a) a.addEventListener("click", () => { store.set("wsNick", { n: [Math.floor(Math.random() * 16), Math.floor(Math.random() * 16)] }); gRedraw("gd-d3"); });
+    const b = $("g3nonick"); if (b) b.addEventListener("click", () => { try { localStorage.removeItem("wsNick"); } catch (e) { /* storage blocked */ } gRedraw("gd-d3"); });
   }
   W.HOOKS.drop.push(() => { if (GM.quiet) return; if (GM.active === "d3") d3Drop(); else if (GM.active === "d7") d7Guess(); });
   const d3HTML = () => { const t = Y(), b = G3.area ? d3Best(G3.area) : d3Best(d3Area() || { day: pacDay() });
     return `<p class="small">${esc(t.d3I(seaName()))}</p><div class="row"><button type="button" id="g3go">${esc(t.d3Go)}</button>${G3.on ? `<button type="button" id="g3stop">${esc(t.stop)}</button>` : ""}</div>
-      ${G3.msg ? `<p role="status">${esc(G3.msg)}</p>` : ""}${b ? `<p><b>${esc(t.d3Best(W.fmtT(b.t)))}</b></p>` : ""}<p class="small">${esc(t.d3B)}</p>${noteBox("model", t.noteM)}`; };
-  function d3Wire() { const a = $("g3go"); if (!a) return; a.addEventListener("click", () => { d3Start(); gRedraw("gd-d3"); if (narrow()) openG(false); }); const s = $("g3stop"); if (s) s.addEventListener("click", () => { d3Stop(); G3.msg = ""; gRedraw("gd-d3"); }); }
+      ${G3.msg ? `<p role="status">${esc(G3.msg)}</p>` : ""}${b ? `<p><b>${esc(t.d3Best(W.fmtT(b.t)))}</b></p>` : ""}${EP ? lbHTML(G3.area || d3Area()) : `<p class="small">${esc(t.d3B)}</p>`}${noteBox("model", t.noteM)}`; };
+  function d3Wire() { const a = $("g3go"); if (!a) return; a.addEventListener("click", () => { d3Start(); if (EP) { LB.sent = ""; lbLoad(G3.area); } gRedraw("gd-d3"); if (narrow()) openG(false); }); const s = $("g3stop"); if (s) s.addEventListener("click", () => { d3Stop(); G3.msg = ""; gRedraw("gd-d3"); }); if (EP) lbWire(); }
 
   // ---- D4 salmon run: upstream from this map's outlet along the real network ----
   // Energy units: km of easy swimming. A segment costs len x (1 + (V / 3 ft/s)^2) x warm x low, where warm = 1.3 at a
@@ -2209,6 +2277,7 @@
     buildTours, tourOpen, tourAnswer, tourNext, tourEnd, highPoint, get tour() { return TR; },
     games: { GM, MODE, onMode, setMode, openG, drawG, get panel() { return gp; }, hash32, rng, pacDay, spotFrom, cands, logScore, arrival, store, plumeFrom,
       G1, dailySpot, d1Pick, d1Lock, G2, d2Reveal, g2Def, medToday, G3, d3Area, inArea, d3Start, d3Stop, d3Drop, d3Best, d3Record,
+      LB, lbLoad, lbSend, lbFair, lbHTML, nickOk, nickGet, nickName, repHref, drawX, get EP() { return EP; }, set EP(v) { EP = String(v || ""); },
       SAL, OUTSEG, upIn, segCost, segPass, salTargets, salStart, salChoose, salBack, salStop, salChoices, ways, salFrame, pathDown, twAt, blocks, remSeg, REMOVED, PASSED, BARS, salLong, gStopAll,
       G5, damSetup, damPlan, damDay, damScore, d5Start, d5Run, d5End, AFD, G7, d7Case, d7Start, d7Stop, d7Judge, d7Guess, d7Pts, onLine, badge, bget, badgeCounts, PAGES, GAMES },
     bld: { BL, HX, meshH, decodeTile, prepTile, buildTile, readyTris, roofTris, roofPoint, insideRing, ringArea, pmUV, init: bldInit, update: bldUpdate, build: bldBuild, frame: bldFrame, stats: bldStats, pick: bldPick, select: bldSelect, deselect: bldDeselect, info: bldInfo, roofDrop } };
