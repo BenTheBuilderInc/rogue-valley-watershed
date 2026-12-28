@@ -1,4 +1,4 @@
-"""2.9.0 phone test fixes (12 12 26; Ben Carson's iPhone 17 Safari test of 12 4 26): browser test of the built pages.
+"""2.9.0 phone test fixes (12 12 26; iPhone 17 Safari test of 12 4 26): browser test of the built pages.
 
     py -3.11 test_phone_fixes_browser.py [--keys rogue,bear,...] [--shots <folder>] [--full rogue]
 

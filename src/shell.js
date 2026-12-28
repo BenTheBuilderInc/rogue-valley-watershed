@@ -462,7 +462,7 @@
   Object.defineProperties(L, { mode: { get: () => mode }, shell: { get: () => shell }, lay: { get: () => lay }, snap: { get: () => snap } });   // live (Object.assign would copy the values once)
   Object.assign(L, { setMode, setSnap, applyShell, toggleFold, drawSci, sheetTake, _start: go });
 })();
-/* 2.9.0 (12 12 26): phone test fixes. Ben Carson tested the MapLibre prototype on an iPhone 17 in Safari (email to design@,
+/* 2.9.0 (12 12 26): phone test fixes. the MapLibre prototype was tested on an iPhone 17 in Safari (note of
    12 4 26); the same five fixes were made there (MapLibre prototype README, "Phone test fixes (12 12 26)") and are ported
    here. All of it lives in this side file, so a page opened without shell.js works exactly as 2.8.1.
    F1 Settings tabs: the long Settings panel becomes four tabs (Flow, Map, Conditions, About; every id and control kept, the

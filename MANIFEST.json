@@ -47690,13 +47690,13 @@
   },
   {
    "file": "shell.css",
-   "bytes": 15391,
-   "sha256": "dd0177c5e262b46fb7facc92d1f422e83c71e9bb1b4df3e500f231458a264ea0"
+   "bytes": 15262,
+   "sha256": "d2c75509a67a95bff4c7136c807ead7e988ef84c8fb78224f10f979aeb88d736"
   },
   {
    "file": "shell.js",
-   "bytes": 53608,
-   "sha256": "267f15021a90c352f54a4da5f7ce8cb24d9f009e0b1c7fcdf98708485369f576"
+   "bytes": 53591,
+   "sha256": "c84387840af63b4809144c41196edafc1556a93d0f2eb65b47f4dec2a88ac094"
   },
   {
    "file": "src/engine.js",
@@ -47740,8 +47740,8 @@
   },
   {
    "file": "src/shell.js",
-   "bytes": 61265,
-   "sha256": "18f1ae880df9d04969c523380cf7c2527a660550d9fb777c9db6b36c3ddf571a"
+   "bytes": 61248,
+   "sha256": "9850ecbe7cfc293cb7bbaca2dad5b5181abda70c480b625cd5e0d7c0e3b95b51"
   },
   {
    "file": "src/template.html",
@@ -47820,8 +47820,8 @@
   },
   {
    "file": "tests/test_phone_fixes_browser.py",
-   "bytes": 21448,
-   "sha256": "d6158a41ac08ac31935ce022ad1322f1cf2426ac6e001940775205aeef81c665"
+   "bytes": 21435,
+   "sha256": "a87bd67f804164173dace62a41d9785a181297457117211a849f2df79533b645"
   },
   {
    "file": "tests/test_shell_browser.py",
