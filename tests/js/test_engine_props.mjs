@@ -7,13 +7,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
-import { loadEngine } from "./load_engine.mjs";
+import { loadEngine, dataRoot } from "./load_engine.mjs";
 import { samplePoints, floatToOutlet } from "./time_engine.mjs";
 
 const root = process.argv[2];
 const KEYS = (process.argv[3] || "ashland,wagner,bear,rogue,applegate,illinois,littlebutte,evans").split(",");
 const RUNS = +(process.env.PROP_EXAMPLES || 80);
-const DATA = process.env.WS_DATA || (fs.existsSync(path.join(root, "data")) ? path.join(root, "data") : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "data"));
+const DATA = process.env.WS_DATA || (fs.existsSync(path.join(root, "data")) ? path.join(root, "data") : path.join(dataRoot(root), "data"));
 const results = [];
 const seeded = (seed) => { let s = seed; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; };
 function check(name, fn) {
@@ -255,14 +255,13 @@ for (const key of KEYS) {
     });
     return `${labels.length} labels`;
   });
-  // E8 contour labels sit on their contour (each label anchor is on an index-contour polyline, in texture pixels)
+  // E8 contour labels sit on their contour (each label's map point is on a labeled contour line). Round 4: the labels are names on the map, not paint
   check(`${key}: E8 contour labels on their contour`, () => {
-    const g = { translates: E.translates }; g.translates.length = 0; api.state.contours = true; api.drawTexture();
-    const W = D.texW, Hh = D.texH; const idx = (api.CONT || []).filter((c) => c.idx); assert(idx.length, "no index contours");
-    const onLine = (x, y) => idx.some((c) => { const a = c.a; for (let k = 2; k < a.length; k += 2) { const x1 = a[k - 2] * W, y1 = a[k - 1] * Hh, x2 = a[k] * W, y2 = a[k + 1] * Hh; const dx = x2 - x1, dy = y2 - y1; const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / Math.max(dx * dx + dy * dy, 1e-12))); if (Math.hypot(x - x1 - t * dx, y - y1 - t * dy) < 0.01) return true; } return false; });
-    assert(g.translates.length, "no contour labels drawn");
-    for (const [x, y] of g.translates) assert(onLine(x, y), `label anchor (${x.toFixed(1)}, ${y.toFixed(1)}) is off every index contour`);
-    return `${g.translates.length} labels`;
+    const was = api.state.contours; api.state.contours = true; api.drawTexture(); api.state.contours = was;
+    const idx = (api.CONT || []).filter((c) => c.idx); assert(idx.length, "no index contours"); const tags = api.allLabels.filter((l) => l.k === "h"); assert(tags.length, "no contour labels");
+    const near = (u, v, lv) => idx.some((c) => { if (c.lv !== lv) return false; const a = c.a; for (let k = 2; k < a.length; k += 2) { const x1 = a[k - 2], y1 = a[k - 1], dx = a[k] - x1, dy = a[k + 1] - y1, t = Math.max(0, Math.min(1, ((u - x1) * dx + (v - y1) * dy) / Math.max(dx * dx + dy * dy, 1e-15))); if (Math.hypot(u - x1 - t * dx, v - y1 - t * dy) < 1e-5) return true; } return false; });
+    for (const l of tags) assert(near(l.p.x / D.wkm + 0.5, l.p.z / D.hkm + 0.5, l.lv), `label ${l.el.textContent} is off its contour`);
+    return `${tags.length} labels`;
   });
   // E9 no network request at load except the declared live feeds (engine alone, and with the add-ons)
   check(`${key}: E9 network at load only to declared feeds`, () => {

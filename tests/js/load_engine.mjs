@@ -10,7 +10,9 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
-const ORIG_VENDOR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "data", "vendor");   // this project's own copy
+export const RELEASED = process.env.WS_RELEASED || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");   // the folder that holds build/ and data/: this project, or WS_RELEASED
+export const dataRoot = (root) => (fs.existsSync(path.join(root, "build")) ? root : RELEASED);
+const ORIG_VENDOR = path.join(RELEASED, "data", "vendor");   // this project's own copy
 
 const TRANSLATES = [];
 function ctx2d() {
@@ -40,7 +42,7 @@ export function loadEngine(root, key, opts = {}) {
   const three = fs.readFileSync(path.join(vendor, "three.min.js"), "utf8");
   const orbit = fs.readFileSync(path.join(vendor, "OrbitControls.js"), "utf8");
   let engine = fs.readFileSync(path.join(root, "src", "engine.js"), "utf8");
-  const data = JSON.parse(fs.readFileSync(path.join(root, "build", `data_${key}.json`), "utf8"));
+  const data = JSON.parse(fs.readFileSync(path.join(dataRoot(root), "build", `data_${key}.json`), "utf8"));
   // expose internals for the harness (test shim only; the source is not changed)
   const hook = "window.__shed = {";
   if (!engine.includes(hook)) throw new Error("window.__shed hook not found in engine.js");

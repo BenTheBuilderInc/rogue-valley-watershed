@@ -14,6 +14,10 @@ target = ROOT if which == "." else os.path.join(SCRATCH, which.replace("/", os.s
 examples = os.environ.get("PROP_EXAMPLES", "80")
 runs = [
     ("engine (engine.js, fast-check)", ["node", os.path.join(HERE, "js", "test_engine_props.mjs"), target], os.path.join(HERE, "js")),
+    ("range in words (all 8 maps)", ["node", os.path.join(HERE, "js", "test_range.mjs"), target], os.path.join(HERE, "js")),
+    ("range shares, inside the range, comparison table (all 8 maps)", ["node", os.path.join(HERE, "js", "test_shares.mjs"), target], os.path.join(HERE, "js")),
+    ("card times and the way in words (all 8 maps)", ["node", os.path.join(HERE, "js", "test_card_words.mjs"), target], os.path.join(HERE, "js")),
+    ("whole trip, smaller map to Rogue map", ["node", os.path.join(HERE, "js", "test_trip.mjs"), target], os.path.join(HERE, "js")),
     ("play (play.js flythrough and links, fast-check)", ["node", os.path.join(HERE, "js", "test_play.mjs"), target], os.path.join(HERE, "js")),
     ("shell (shell.js views and layouts, fast-check)", ["node", os.path.join(HERE, "js", "test_shell.mjs"), target], os.path.join(HERE, "js")),
     ("build (build_data.py and data, hypothesis)", [sys.executable, "-I", os.path.join(HERE, "test_build_props.py"), target], HERE),

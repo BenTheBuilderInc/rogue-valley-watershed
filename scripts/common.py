@@ -2,7 +2,7 @@
 import json, time, pathlib, requests
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+DATA, BUILD = ROOT / "data", ROOT / "build"
 DATA.mkdir(exist_ok=True)
 UA = {"User-Agent": "watershed-sim-build/1.0"}
 

@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import fc from "fast-check";
-import { loadEngine } from "./load_engine.mjs";
+import { loadEngine, dataRoot } from "./load_engine.mjs";
 import { samplePoints } from "./time_engine.mjs";
 import { gameChecks } from "./test_games.mjs";
 
@@ -338,7 +338,7 @@ if (!fs.existsSync(PLAY)) {
     });
 
     // ---------- v2.7 buildings (12 4 26): B1 tile decode, B2 ground placement, B3 load/unload budget, B4 tap card and roof drop ----------
-    const BDIR = path.join(root, "build", "buildings", key);
+    const BDIR = path.join(dataRoot(root), "build", "buildings", key);
     const B = P.bld;
     if (!B) { results.push({ test: `${key}: B buildings`, ok: false, detail: "__play.bld missing" }); continue; }
     if (!fs.existsSync(path.join(BDIR, "index.json"))) { results.push({ test: `${key}: B buildings`, ok: true, detail: "no build/buildings in this copy: feature stays hidden" }); continue; }

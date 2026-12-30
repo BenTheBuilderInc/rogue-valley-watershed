@@ -5,7 +5,9 @@ import ast, json, os, re, sys, pathlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_deps"))
 from hypothesis import given, settings, strategies as st, HealthCheck
 
-ROOT = pathlib.Path(sys.argv[1]); DATA = pathlib.Path(os.environ.get("WS_DATA") or ((ROOT / "data") if (ROOT / "data").exists() else (pathlib.Path(__file__).resolve().parent.parent / "data")))
+REL = pathlib.Path(os.environ.get("WS_RELEASED") or pathlib.Path(__file__).resolve().parents[1])
+ROOT = pathlib.Path(sys.argv[1]); DATA = pathlib.Path(os.environ.get("WS_DATA") or ((ROOT / "data") if (ROOT / "data").exists() else (REL / "data")))
+BROOT = ROOT if (ROOT / "build").exists() else REL
 N = int(os.environ.get("PROP_EXAMPLES", "80")); results = []
 def check(name, fn):
     try:
@@ -78,7 +80,7 @@ check("P3 address delta packing round trip", p3)
 # P4 (v2.0): the built data writes whole numbers as integers (no "X.0"), as the v2.0 note says
 def p4():
     bad = {}
-    for p in sorted((ROOT / "build").glob("data_*.json")):
+    for p in sorted((BROOT / "build").glob("data_*.json")):
         n = len(re.findall(r"(?<=[\[,:])\d+\.0(?=[,\]}])", p.read_text(encoding="utf-8")))
         if n: bad[p.name] = n
     assert not bad, f"whole numbers written as X.0: {bad}"
@@ -107,7 +109,7 @@ check("P6 Spanish guide matches the English sections", p6)
 
 # P7 (v1.8): no main-stem Rogue segment below Lost Creek, outside the estuary, keeps EROM's flat-slope speed
 def p7():
-    d = json.loads((ROOT / "build" / "data_rogue.json").read_text(encoding="utf-8")); S = d["segs"]; NIN = S["nIn"]
+    d = json.loads((BROOT / "build" / "data_rogue.json").read_text(encoding="utf-8")); S = d["segs"]; NIN = S["nIn"]
     rn = d["names"].index("Rogue River"); x0, y0, x1, y1 = d["bbox"]; xy = d["xy"]; off = S["off"]
     lon = lambda i: x0 + xy[2 * off[i]] / 65535 * (x1 - x0); lat = lambda i: y1 - xy[2 * off[i] + 1] / 65535 * (y1 - y0)
     main = [i for i in range(NIN) if S["n"][i] == rn and S["lake"][i] < 0 and lat(i) < 42.66 and lon(i) > -124.30]
@@ -127,7 +129,7 @@ check("P8 flowline ids unique", p8)
 
 # P9: every built data file is valid JSON whose arrays agree in length (segments, flows, speeds, offsets)
 def p9():
-    for p in sorted((ROOT / "build").glob("data_*.json")):
+    for p in sorted((BROOT / "build").glob("data_*.json")):
         d = json.loads(p.read_text(encoding="utf-8")); S = d["segs"]; n = len(S["n"])
         for k in ("o", "len", "dn", "g", "lake", "da"): assert len(S[k]) == n, (p.name, k)
         assert len(d["q"]) == n and len(d["v"]) == n and len(S["off"]) == n + 1, p.name

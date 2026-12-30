@@ -27,13 +27,19 @@
   const state = {
     month: now.getMonth() + 1, mode: "live", mult: 1, speedIdx: D.timescale, colorBy: "discharge",
     live: {}, liveAt: {}, liveTime: null, liveOk: false, Q: new Float32Array(NSEG), V: new Float32Array(NSEG), bal: new Int8Array(NSEG),
-    leaf: null, hoverSeg: -1, labels: true, contours: true, cities: true, roads: true, canals: true, swarm: true, fires: false, snow: true, res: true, rain: "off",
+    leaf: null, hoverSeg: -1, labels: true, contours: false, cities: false, roads: true, canals: false, swarm: false, fires: false, snow: false, res: false, rain: "off", basinLine: null, basinOn: false,          // basinLine: rings of [u, v], extras.js
   };
+  // 2.10.0 round 4: height lines, city limits, canals, the spread of faint leaves and the snow and reservoir tags are off at first, so the
+  // leaf's path is what a visitor sees. A layer the visitor switches in Settings is remembered on this device (localStorage "wsLayers") and wins.
+  const LAYERKEYS = ["labels", "contours", "cities", "roads", "canals", "swarm", "snow", "res"], picked = {};
+  try { const s = JSON.parse(localStorage.getItem("wsLayers") || "{}"); for (const k of LAYERKEYS) if (s && typeof s[k] === "boolean") state[k] = picked[k] = s[k]; } catch (e) { /* storage blocked, or not ours */ }
   const OVL = [];                     // image overlays added by extras.js: {img, on, alpha}
   // v2.7: frame hooks run every frame after the map controls, before labels and render (play.js flythrough camera);
   // flow hooks run in computeFlow after the flows add up, before speeds: f(Q) may change Q (play.js "what if");
   // tap hooks run on a map tap before the leaf drop: f(ev) returning true takes the tap (play.js buildings card)
-  const HOOKS = { drop: [], card: [], frame: [], flow: [], tap: [] };
+  // 2.10.0: fly hooks run when the view jumps to a place (flyTo), before the move; ground hooks add a sentence to the
+  // ground-height line: f(lon, lat) returns text or "" (shell.js: a named summit near the spot)
+  const HOOKS = { drop: [], card: [], frame: [], flow: [], tap: [], fly: [], ground: [] };
   // contour lines: delta + zigzag varint packed uv (0..65535), one array per line
   const CONT = (() => {
     const C = D.contours; if (!C) return [];
@@ -210,9 +216,10 @@
     return { days: r.v / (q * 1.98347), af: r.v, q, date: r.date };      // 1 cfs for a day = 1.98347 acre-feet
   }
   // walk downstream from (seg, fraction): times (s) to each milestone, lakes passed
+  // the range of a time: each stream's time by two factors, added up down the path. They are the 10th and 90th percentiles of map speed ÷ speed measured by
+  // USGS at single spots, one pair for the large rivers and one for the rest ("Travel times against USGS measurements 12 28 26", option 5)
+  const RG_BIG = [0.72, 1.09], RG_REST = [0.61, 2.75], BIG_KM2 = 2000, RG = (k) => (S.da[k] >= BIG_KM2 ? RG_BIG : RG_REST);
   function travel(seg, f) {
-    // tl and th: an 80% range, from the spread of model vs measured speed at the gauge each stream is scaled from
-    const RG = (k) => { const G = D.gauges[S.g[k]]; return (G && G.rg) || (D.valid && D.valid.rgAll) || [0.5, 2]; };
     const out = { ms: [], lakes: [], intakes: [] }; let c0 = (1 - f) * crossSec(seg); let t = c0, tl = c0 * RG(seg)[0], th = c0 * RG(seg)[1]; let i = seg; let guard = 0;
     const msBySeg = {}; D.milestones.forEach((m) => (msBySeg[m.seg] = m.label));
     while (i >= 0 && guard++ < 5000) {
@@ -241,6 +248,8 @@
   const UN = {
     q: (cfs) => US ? `${fmtQ(cfs)} cfs` : `${fmtQ(cfs * 0.0283168)} m³/s`,
     spd: (fps) => US ? `${(fps * 0.681818).toFixed(2)} mph` : `${(fps * 1.09728).toFixed(2)} km/h`,
+    // in words on the Standard card: the maps' source lines differ by about a tenth, so two decimals said more than is known
+    spdAbout: (fps) => { const x = fps * (US ? 0.681818 : 1.09728), u = US ? "mph" : "km/h"; return x < 0.1 ? `under 0.1 ${u}` : `about ${x >= 0.75 ? Math.round(x * 2) / 2 : +x.toFixed(1)} ${u}`; },
     km: (km) => US ? `${(km * 0.621371).toFixed(1)} mi` : `${km.toFixed(1)} km`,
     m: (m) => US ? `${nf0(m * 3.28084)} ft` : `${nf0(m)} m`,
     ft: (ft, dp) => US ? `${(+ft).toLocaleString("en-US", { maximumFractionDigits: dp || 0 })} ft` : `${(ft * 0.3048).toLocaleString("en-US", { maximumFractionDigits: dp || 0 })} m`,
@@ -297,11 +306,242 @@
     if (state.colorBy === "order") { const o = S.o[i]; return `hsl(${200 - o * 6},${55 + o * 5}%,${55 + o * 4}%)`; }
     if (state.colorBy === "fish") { const m = S.fish ? S.fish[i] : 0; let n = 0; for (let b = m; b; b >>= 1) n += b & 1; return n ? `hsl(${40 - n * 5},95%,${50 + n * 4}%)` : "hsl(210,25%,45%)"; }
     if (state.colorBy === "speed") { const t = Math.min(Math.max(state.V[i] / 6, 0), 1); return `hsl(${190 - 160 * t},85%,${55 + t * 15}%)`; }
-    const t = Math.min(Math.max(Math.log10(state.Q[i] + 0.1) / 4, 0), 1); return `hsl(${205 - 20 * t},90%,${52 + 38 * t}%)`;
+    return quietBlue(Math.min(Math.max(Math.log10(state.Q[i] + 0.1) / 4, 0), 1));
   }
+  // 2.10.0: the leaf's line down the streams, one list of [u, v] per segment: the first starts where the leaf enters it
+  // (startF), not at the top of that segment
+  const PATH_COLOR = "#ff3dbb", PATH_EDGE = "#ffffff";
+  // 2.10.0 color key: every line and fill drawTexture is drawing now, with the color it uses; the help panel (shell.js) shows it
+  function mapKey() {
+    const has = (a) => !!(a && a.length), k = [], by = state.colorBy, h = (a, s, l) => `hsl(${a},${s}%,${l}%)`, tv = state.tv;
+    if (state.leaf) k.push({ c: [PATH_COLOR], edge: PATH_EDGE, t: "Pink: your leaf's path; dashes are the run downhill to the first stream" });
+    k.push(tv ? { c: [TV_STREAM], t: "Dim blue: the other streams, kept faint in this view" }          // whole-trip view: only what it draws
+      : by === "speed" ? { c: [h(190, 85, 55), h(110, 85, 62), h(30, 85, 70)], t: "Blue to orange: streams, slow to fast" }
+      : by === "order" ? { c: [h(194, 60, 59), h(176, 75, 71), h(158, 90, 83)], t: "Blue to pale green: streams, small creeks to rivers" }
+      : by === "fish" ? { c: [h(35, 95, 54), h(20, 95, 66)], t: "Orange: streams with salmon or steelhead; other streams are gray-blue" }
+      : { c: [quietBlue(0), quietBlue(0.5), quietBlue(1)], t: "Blue: streams; the paler the blue, the more water" });
+    if (has(D.lakes)) k.push({ c: [LAKE], fill: true, t: "Solid blue: lakes and reservoirs" });
+    if (!tv && state.roads && has(D.roads)) { if (D.roads.some((r) => r.c === 2)) k.push({ c: [ROAD2], t: "Gold: freeways" }); if (D.roads.some((r) => r.c !== 2)) k.push({ c: [ROAD1], t: "Gray: other highways" }); }
+    if (has(D.boundary)) k.push({ c: [EDGE_RED], t: `Red: edge of the ${D.name} watershed` });
+    if (!tv && state.canals && has(D.canals)) k.push({ c: ["#c9a2ff"], t: "Violet: irrigation canals and ditches" });
+    if (!tv && state.cities && has(D.cities)) k.push({ c: ["#ebebff"], dash: true, t: "White dashes: city limits" });
+    if (!tv && state.contours) k.push({ c: ["#d8c08c"], t: "Tan: lines of equal height (contours)" });
+    if (state.fires && has(D.fires)) k.push({ c: ["#ff8c3c"], t: "Orange: wildfires since 2000" });
+    if (!tv && state.basinOn && state.basinLine) k.push({ c: ["#ffd34d"], dash: true, t: "Yellow dashes: the land that drains to your spot" });
+    return k;
+  }
+  function leafLines() {
+    const L = state.leaf, out = []; if (!L) return out;
+    L.path.forEach((i, n) => {
+      if (i >= NIN) return; const [a, b] = segPts(i); if (b - a < 2) return;
+      const cum = segCum[i], from = n === 0 ? L.startF * cum[cum.length - 1] : -1, p = n === 0 ? [pointOnSeg(i, L.startF)] : [];
+      for (let k = a; k < b; k++) if (cum[k - a] > from) p.push([XY[2 * k], XY[2 * k + 1]]);
+      if (p.length > 1) out.push(p);
+    });
+    return out;
+  }
+  // ---------- lines over the ground (2.10.0 round 4) ----------
+  // Streams, the leaf's path, highways, the watershed edge and the lines a visitor can switch on are drawn as shapes lying on the terrain
+  // mesh, not painted into the ground picture: one texel of that picture is 8 m (Ashland Creek) to 147 m (Rogue) wide, 3 to 8 screen pixels
+  // in the first view after a leaf drop, so painted lines were jagged. Each piece of a line is one instanced quad whose fragment shader
+  // keeps the part within half a width of the piece, with a soft edge of one pixel. Widths are kilometers on the ground held between a
+  // smallest and a largest width on screen. Each layer is moved toward the camera along the line of sight (bias), which changes only its
+  // depth: the ground between two points can't cut a line, and buildings don't hide the leaf's path; hills in front still do.
+  const LEAF_SIZE = 0.05, LU = wkm / 1600, CELL = wkm / (mw - 1);
+  const ROAD1 = "#a9aaa2", ROAD2 = "#e3b54a", EDGE_RED = "#d4574a", LAKE = "#2f74a8", TV_STREAM = "#6d9cc4", GROUND_MIX = "#46564a";
+  const quietBlue = (t) => `hsl(${207 - 9 * t},${40 + 28 * t}%,${43 + 33 * t}%)`;
+  function groundY(u, v) {          // height of the drawn mesh (its triangles, not heightUV's smooth surface), world units
+    const gx = Math.min(Math.max(u, 0), 1) * (mw - 1), gy = Math.min(Math.max(v, 0), 1) * (mh - 1), i = Math.min(Math.floor(gx), mw - 2), j = Math.min(Math.floor(gy), mh - 2), fx = gx - i, fy = gy - j;
+    const b = H[(j + 1) * mw + i], d = H[j * mw + i + 1];          // PlaneGeometry cuts each cell along b-d
+    return (fx + fy <= 1 ? H[j * mw + i] * (1 - fx - fy) + d * fx + b * fy : H[(j + 1) * mw + i + 1] * (fx + fy - 1) + b * (1 - fx) + d * (1 - fy)) / 1000 * VEX;
+  }
+  function drape(uv, step) {          // [[u, v]...] -> world points on the ground, no farther apart than half a mesh cell (or step cells)
+    const out = [];
+    uv.forEach((q, k) => {
+      const o = uv[k - 1], n = k ? Math.max(1, Math.ceil(Math.hypot((q[0] - o[0]) * wkm, (q[1] - o[1]) * hkm) / (CELL * (step || 0.5)))) : 1;
+      for (let s = k ? 1 : 0; s <= (k ? n : 0); s++) { const f = s / n, u = k ? o[0] + (q[0] - o[0]) * f : q[0], v = k ? o[1] + (q[1] - o[1]) * f : q[1]; out.push([(u - 0.5) * wkm, groundY(u, v), (v - 0.5) * hkm]); }
+    });
+    return out;
+  }
+  const LINE_VS = `
+    attribute vec3 iA; attribute vec3 iB; attribute vec3 iC; attribute vec4 iW;
+    uniform vec2 uRes, uClamp, uBias; uniform float uPx, uGrow, uScale, uMinOrder; uniform vec4 uFlat;
+    varying vec4 vEnds; varying vec4 vP; varying vec3 vC; varying vec4 vH;
+    void main() {
+      vec4 a = modelViewMatrix * vec4(iA, 1.0), b = modelViewMatrix * vec4(iB, 1.0);
+      float zn = -1.02 * projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);          // just inside the near plane
+      if ((a.z > zn && b.z > zn) || iW.y < uMinOrder) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      if (a.z > zn) a = mix(a, b, (zn - a.z) / (b.z - a.z)); else if (b.z > zn) b = mix(b, a, (zn - b.z) / (a.z - b.z));
+      float per = projectionMatrix[1][1] * uRes.y * 0.5;
+      vec2 h = 0.5 * uPx * clamp(vec2(iW.x * uScale) * per / uPx / vec2(-a.z, -b.z), vec2(uClamp.x), vec2(uClamp.x + (uClamp.y - uClamp.x) * iW.z)) + uGrow * uPx;
+      float fog = position.x < 0.5 ? -a.z : -b.z;
+      float la = length(a.xyz), lb = length(b.xyz);
+      a.xyz *= 1.0 - min(0.4, (uBias.x + uBias.y * la) / la); b.xyz *= 1.0 - min(0.4, (uBias.x + uBias.y * lb) / lb);
+      vec4 ca = projectionMatrix * a, cb = projectionMatrix * b;
+      vec2 sa = ca.xy / ca.w * uRes * 0.5, sb = cb.xy / cb.w * uRes * 0.5, d = sb - sa; float L = length(d); d = L > 1e-4 ? d / L : vec2(1.0, 0.0);
+      float m = max(h.x, h.y) + 1.0; vec4 c = position.x < 0.5 ? ca : cb;
+      vec2 p = (position.x < 0.5 ? sa : sb) + d * (position.x * 2.0 - 1.0) * m + vec2(-d.y, d.x) * position.y * m;
+      gl_Position = vec4(p / (uRes * 0.5) * c.w, c.z, c.w);
+      vEnds = vec4(sa, sb); vP = vec4(p * c.w, c.w, fog); vH = vec4(h, iW.w, iW.w + distance(iA.xz, iB.xz)); vC = mix(iC, uFlat.rgb, uFlat.a);
+    }`;
+  const LINE_FS = `
+    uniform float uAlpha, uDash; uniform vec3 uFog; uniform vec2 uFogAt;
+    varying vec4 vEnds; varying vec4 vP; varying vec3 vC; varying vec4 vH;
+    void main() {
+      vec2 p = vP.xy / vP.z, ab = vEnds.zw - vEnds.xy; float t = clamp(dot(p - vEnds.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+      float a = clamp(mix(vH.x, vH.y, t) - length(p - vEnds.xy - ab * t) + 0.5, 0.0, 1.0);
+      if (uDash > 0.0 && fract(mix(vH.z, vH.w, t) / uDash) > 0.58) a = 0.0;
+      if (a <= 0.004) discard;
+      gl_FragColor = vec4(mix(vC, uFog, clamp((vP.w - uFogAt.x) / (uFogAt.y - uFogAt.x), 0.0, 1.0)), a * uAlpha);
+    }`;
+  const lineRes = { value: new THREE.Vector2(1, 1) }, linePx = { value: 1 }, LINES = {}, rgb = (() => { const c = new THREE.Color(); return (s) => { c.setStyle(s); return [c.r, c.g, c.b]; }; })();
+  function lineMat(o) {          // o: min, max: width limits on screen, px; grow: px added on each side; flat: one color for all; bias: [km, share of the distance]
+    return new THREE.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uRes: lineRes, uPx: linePx, uClamp: { value: new THREE.Vector2(o.min, o.max) }, uGrow: { value: o.grow || 0 }, uScale: { value: 1 }, uMinOrder: { value: 0 }, uBias: { value: new THREE.Vector2(...(o.bias || [0.01, 0.014])) },
+        uFlat: { value: new THREE.Vector4(...(o.flat ? rgb(o.flat) : [0, 0, 0]), o.flat ? 1 : 0) }, uAlpha: { value: o.alpha || 1 }, uDash: { value: 0 }, uFog: { value: new THREE.Vector3(...rgb("#0b0f14")) }, uFogAt: { value: new THREE.Vector2(scene.fog.near, scene.fog.far) } } });
+  }
+  // points that change the drawn line by less than a tenth of LU, a fifth on the Rogue map (well under a pixel at the usual distances) are left out: about the same picture, far fewer pieces
+  function thin(p) {
+    const tol = LU * (D.key === "rogue" ? 0.2 : 0.1), keep = new Uint8Array(p.length), todo = [[0, p.length - 1]]; if (p.length < 3) return p; keep[0] = keep[p.length - 1] = 1;
+    while (todo.length) {
+      const [a, b] = todo.pop(), A = p[a], dx = p[b][0] - A[0], dy = p[b][1] - A[1], dz = p[b][2] - A[2], q = Math.max(dx * dx + dy * dy + dz * dz, 1e-18); let far = tol * tol, at = 0;
+      for (let k = a + 1; k < b; k++) { const x = p[k][0] - A[0], y = p[k][1] - A[1], z = p[k][2] - A[2], f = Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / q)), e = (x - f * dx) ** 2 + (y - f * dy) ** 2 + (z - f * dz) ** 2; if (e > far) { far = e; at = k; } }
+      if (at) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    return p.filter((q, k) => keep[k]);
+  }
+  // list: [{ p: world points, w: km, o: stream order, m: 0..1 share of the largest width, c: color }]. Gives one shape for each tile of the map
+  // (the smallest streams apart from the rest), so what is out of view is not drawn; whole: one shape
+  const QUAD = new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3), QUADS = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1), TILES = D.key === "rogue" ? 8 : 6;
+  function lineGeo(list, whole) {
+    const bins = new Map();
+    list.forEach((l, li) => {
+      let run = 0;
+      for (let j = 0; j + 1 < l.p.length; j++) {
+        const a = l.p[j], b = l.p[j + 1], cell = (x, w) => Math.min(TILES - 1, Math.max(0, Math.floor((x / w + 0.5) * TILES))), key = whole ? 0 : (l.o < 2 ? 0 : 1000) + cell((a[0] + b[0]) / 2, wkm) * TILES + cell((a[2] + b[2]) / 2, hkm);
+        let t = bins.get(key); if (!t) bins.set(key, t = { small: !whole && l.o < 2, s: [] }); t.s.push(li, j, run); run += Math.hypot(b[0] - a[0], b[2] - a[2]);
+      }
+    });
+    return [...bins.values()].sort((a, b) => b.small - a.small).map((t) => {
+      const n = t.s.length / 3, A = new Float32Array(3 * n), B = new Float32Array(3 * n), C = new Uint8Array(3 * n), Wd = new Float32Array(4 * n), own = new Uint32Array(n), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let k = 0; k < n; k++) {
+        const l = list[t.s[3 * k]], a = l.p[t.s[3 * k + 1]], b = l.p[t.s[3 * k + 1] + 1], c = l.rgb || (l.rgb = rgb(l.c || "#fff")); own[k] = t.s[3 * k]; A.set(a, 3 * k); B.set(b, 3 * k); Wd.set([l.w || 0, l.o || 0, l.m === undefined ? 1 : l.m, t.s[3 * k + 2]], 4 * k);
+        for (let q = 0; q < 3; q++) { C[3 * k + q] = Math.round(255 * c[q]); lo[q] = Math.min(lo[q], a[q], b[q]); hi[q] = Math.max(hi[q], a[q], b[q]); }
+      }
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", QUAD); g.setIndex(QUADS);
+      g.setAttribute("iA", new THREE.InstancedBufferAttribute(A, 3)); g.setAttribute("iB", new THREE.InstancedBufferAttribute(B, 3)); g.setAttribute("iC", new THREE.InstancedBufferAttribute(C, 3, true)); g.setAttribute("iW", new THREE.InstancedBufferAttribute(Wd, 4));
+      g.instanceCount = n; g.own = own; g.small = t.small; const mid = lo.map((x, q) => (x + hi[q]) / 2); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...mid), Math.hypot(hi[0] - mid[0], hi[1] - mid[1], hi[2] - mid[2]) + LU * 12); return g;
+    });
+  }
+  function putLines(name, gs, order, o) {
+    const old = LINES[name]; if (old) { scene.remove(old); for (const m of old.children) m.geometry.dispose(); old.material.dispose(); delete LINES[name]; }
+    if (!gs || !gs.length) return null; const G = LINES[name] = new THREE.Group(); G.material = lineMat(o); G.name = "line-" + name;
+    for (const g of gs) { const m = new THREE.Mesh(g, G.material); m.renderOrder = order; m.raycast = () => {}; G.add(m); } scene.add(G); return G;
+  }
+  const pairs = (a, closed) => { const p = []; for (let k = 0; k < a.length; k += 2) p.push([a[k], a[k + 1]]); if (closed && p.length > 1) p.push(p[0]); return p; };
+  // corners rounded for the eye: the stored lines are simplified, so close up their bends are hard angles. Each corner is cut at most `cut` km from
+  // its point, so a line moves by less than about a third of that; the ends stay where they are. Only what is drawn; no distance or time uses it
+  const CUT = LU * 5;
+  function soft(uv) {
+    if (uv.length < 3) return uv; const out = [uv[0]], mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], len = (a, b) => Math.hypot((b[0] - a[0]) * wkm, (b[1] - a[1]) * hkm) || 1e-9;
+    for (let k = 1; k + 1 < uv.length; k++) { const a = uv[k - 1], b = uv[k], c = uv[k + 1], p = mix(b, a, Math.min(0.5, CUT / len(a, b))), q = mix(b, c, Math.min(0.5, CUT / len(b, c))); for (const s of [0, 0.25, 0.5, 0.75, 1]) out.push(mix(mix(p, b, s), mix(b, q, s), s)); }
+    out.push(uv[uv.length - 1]); return out;
+  }
+  // each highway once: the data holds both carriageways and repeats of the same stretch, which drew a ragged double band. A stretch that runs
+  // close beside one already kept is dropped; short ones (junctions, crossings) stay, so there are no gaps
+  function oneWay(rs) {
+    const out = [], cell = Math.max(0.15, LU * 2.6), grid = new Map(), key = (x, z) => Math.floor(x / cell) + "," + Math.floor(z / cell), gap = cell / 2, short = 6;
+    const near = (x, z) => { let best = null, bd = cell; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of grid.get(key(x + a * cell, z + b * cell)) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } } return best; };
+    const len = (r) => { let s = 0; for (let k = 2; k < r.l.length; k += 2) s += Math.hypot((r.l[k] - r.l[k - 2]) * wkm, (r.l[k + 1] - r.l[k - 1]) * hkm); return s; };
+    rs.map((r) => ({ r, n: len(r) })).sort((a, b) => b.r.c - a.r.c || b.n - a.n).forEach(({ r }) => {
+      const p = pairs(r.l), f = [];          // points no farther apart than half a grid cell; own: a point of the stored line
+      p.forEach((q, k) => { const b = p[k - 1], n = k ? Math.max(1, Math.ceil(Math.hypot((q[0] - b[0]) * wkm, (q[1] - b[1]) * hkm) / gap)) : 1; for (let s = 1; s <= n; s++) { const u = k ? b[0] + (q[0] - b[0]) * s / n : q[0], v = k ? b[1] + (q[1] - b[1]) * s / n : q[1], x = (u - 0.5) * wkm, z = (v - 0.5) * hkm; f.push({ uv: [u, v], x, z, own: s === n, off: near(x, z) }); } });
+      for (let a = 0; a < f.length;) { let b = a; while (b < f.length && !f[b].off === !f[a].off) b++; if (f[a].off && b - a < short && b - a < f.length) for (let k = a; k < b; k++) f[k].on = true; a = b; }
+      const snap = (q) => ({ uv: q.off ? [q.off[0] / wkm + 0.5, q.off[1] / hkm + 0.5] : q.uv, own: true });          // a stretch that ends beside a kept line ends on it
+      let cur = []; const flush = () => { if (cur.length > 1 && cur.length > (f.length > 6 ? 6 : 3)) out.push({ c: r.c, n: r.n, uv: cur.filter((q, k) => q.own || k === 0 || k === cur.length - 1).map((q) => q.uv) }); cur = []; };
+      f.forEach((q, k) => { const keep = !q.off || q.on; if (keep) { if (!cur.length && k) cur.push(snap(f[k - 1])); cur.push(q); } else { if (cur.length) cur.push(snap(q)); flush(); } }); flush();
+      for (const q of f) { const k = key(q.x, q.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([q.x, q.z]); }
+    });
+    return out;
+  }
+  // the Rogue map holds so many streams that the smallest are drawn only from closer in (under 28 km from the view's middle)
+  let smallOff = D.key === "rogue"; const NEAR = 28;
+  let streamList = null, ROADS = [], basinWas = null;
+  function fixedLines() {          // built once: nothing here moves
+    streamList = [];
+    for (let i = 0; i < NIN; i++) { const [a, b] = segPts(i); if (b - a < 2) continue; const p = []; for (let k = a; k < b; k++) p.push([XY[2 * k], XY[2 * k + 1]]); streamList.push({ i, p: thin(drape(soft(p))), w: LU * (0.7 + S.o[i] * 0.75) * (D.key === "rogue" ? 0.9 : 1.6), o: S.o[i], m: Math.min(1, 0.1 + 0.17 * S.o[i]) }); }
+    streamList.sort((a, b) => S.o[a.i] - S.o[b.i]);
+    putLines("streams", lineGeo(streamList), 4, { min: 0.7, max: 3.6 });
+    putLines("lakes", lineGeo((D.lakes || []).map((L) => ({ p: thin(drape(pairs(L.r, true))), w: 0, c: LAKE }))), 4.5, { min: 0.9, max: 0.9 });
+    putLines("edge", lineGeo((D.boundary || []).map((r) => ({ p: thin(drape(pairs(r, true))), w: 0, c: EDGE_RED }))), 1, { min: 0.8, max: 0.8, alpha: 0.6 });
+    ROADS = oneWay((D.roads || []).map((r, k) => ({ c: r.c, l: r.l, n: (D.hwn || {})[k] || "" })));          // hwn: which lines are I-5 (build_pages.py)
+    const rl = ROADS.map((r) => (r.p = drape(soft(r.uv)), { p: thin(r.p), w: LU * (r.c === 2 ? 3.6 : 2.2), m: r.c === 2 ? 1 : 0.35, c: r.c === 2 ? ROAD2 : ROAD1 })).reverse(), rg = lineGeo(rl);
+    putLines("roadbed", rg, 2, { min: 0.8, max: 3.2, grow: 1, flat: "#10161a", alpha: 0.8 }); putLines("roads", rg, 3, { min: 0.8, max: 3.2 });
+  }
+  function streamColors() {
+    const m = LINES.streams, tv = state.tv; if (!m) return; const tvc = rgb(TV_STREAM), g = rgb(GROUND_MIX);
+    const cs = streamList.map((l) => { const f = l.o < 3 ? 0.35 : 0.6; return (tv ? tvc.map((x, k) => g[k] + (x - g[k]) * f) : rgb(streamColor(l.i))).map((x) => Math.round(255 * x)); });
+    for (const t of m.children) { const { own, small, attributes: { iC } } = t.geometry; t.visible = !(small && (tv || smallOff)); for (let k = 0; k < own.length; k++) iC.array.set(cs[own[k]], 3 * k); iC.needsUpdate = true; }
+    m.material.uniforms.uMinOrder.value = tv ? 2 : 0; m.material.uniforms.uScale.value = tv ? 0.8 : 1;
+  }
+  function pathLines() {          // pink, with a white edge: no other line on the map has either
+    const L = state.leaf; if (LINES.path && LINES.path.leaf === L) return;
+    for (const n of ["pathedge", "path", "runedge", "run"]) putLines(n, null);
+    if (!L) return; const list = leafLines(), all = []; L.pts = [];
+    // L.pts: the path's points on the ground; a stretch without a name of its own counts to the stream above it
+    let k = 0, nm = ""; L.path.forEach((i) => { nm = D.names[S.n[i]] || nm; if (i >= NIN) return; const [a, b] = segPts(i); if (b - a < 2) return; const uv = list[k++]; if (!uv) return; const p = drape(soft(uv)); all.push(...(all.length ? p.slice(1) : p)); for (const q of p) L.pts.push({ p: q, i, nm }); });
+    const near = { min: 5.5, max: 5.5, bias: [0.06, 0.012] }, g = lineGeo([{ p: all, w: LU * 5 }], true), ov = L.overland.length > 1 ? lineGeo([{ p: drape(L.overland), w: LU * 5 }], true) : null;
+    putLines("runedge", ov, 5.5, { ...near, grow: 1.6, flat: "#fff" }); putLines("pathedge", g, 5.6, { ...near, grow: 1.6, flat: "#fff" });
+    putLines("run", ov, 6, { ...near, flat: PATH_COLOR }); const m = putLines("path", g, 6.1, { ...near, flat: PATH_COLOR }) || LINES.run; if (LINES.path) LINES.path.leaf = L; if (m) m.leaf = L;
+  }
+  function extraLines() {          // layers a visitor can switch on: built the first time they are shown
+    if (state.contours && !LINES.contours) putLines("contours", lineGeo(CONT.map((c) => ({ p: thin(drape(pairs(c.a), 2)), w: 0, m: c.idx ? 1 : 0, c: c.idx ? "#a8976c" : "#6d6a50" }))), 0.5, { min: 0.8, max: 1.4, alpha: 0.85 });
+    if (state.canals && !LINES.canals) putLines("canals", lineGeo((D.canals || []).map((c) => ({ p: thin(drape(pairs(c.l))), w: LU * (c.n ? 1.8 : 1.1), m: c.n ? 1 : 0.5, c: "#c9a2ff" }))), 3.5, { min: 0.8, max: 2 });
+    if (state.cities && !LINES.cities) putLines("cities", lineGeo((D.cities || []).flatMap((c) => c.r.map((r) => ({ p: thin(drape(pairs(r, true))), w: 0, c: "#ebebff" })))), 3.6, { min: 1.4, max: 1.4 });
+    if (state.basinLine !== basinWas) { basinWas = state.basinLine; putLines("basin", basinWas ? lineGeo(basinWas.map((r) => ({ p: thin(drape(pairs(r, true))), w: 0, c: "#ffd34d" }))) : null, 3.7, { min: 1.8, max: 1.8 }); }          // the land that drains to the spot (extras.js)
+    if (state.contours) heightTags();
+  }
+  // 2.10.0 whole-trip view (shell.js wholeTrip): while state.tv is set the other streams are fainter, the smallest are left out, and highways,
+  // height lines, canals and city limits are not drawn; labels are the towns and streams of the path and its end. The path looks the same in
+  // both views. The visitor's own Settings are only read, never changed, so everything is back when the view ends.
+  function tripView(pxPerKm) {
+    if (!pxPerKm && !state.tv) return;
+    state.tv = pxPerKm && state.leaf ? { px: D.texW / wkm / pxPerKm } : null;
+    if (state.tv) markTrip();
+    leafSprite.scale.setScalar(state.tv ? 0.042 : LEAF_SIZE); drawTexture();
+  }
+  function drawLines() {
+    if (!streamList) fixedLines(); streamColors(); pathLines(); extraLines();
+    const tv = !!state.tv, on = { roads: state.roads && !tv, roadbed: state.roads && !tv, canals: state.canals && !tv, cities: state.cities && !tv, contours: state.contours && !tv, basin: state.basinOn && !tv };
+    for (const k in on) if (LINES[k]) LINES[k].visible = on[k];
+  }
+  // what is drawn now, for the tests: layer -> number of pieces
+  const drawn = () => Object.fromEntries(Object.entries(LINES).filter(([, m]) => m.visible).map(([k, m]) => [k, m.children.reduce((a, c) => a + c.geometry.instanceCount, 0)]));
+  function sizeLines(w, h) { linePx.value = renderer.getPixelRatio ? renderer.getPixelRatio() : 1; lineRes.value.set(Math.max(1, w * linePx.value), Math.max(1, h * linePx.value)); }
+  function smallStreams() {
+    if (D.key !== "rogue" || !LINES.streams) return; const d = camera.position.distanceTo(controls.target), off = d > NEAR * (smallOff ? 1 : 1.1); if (off === smallOff) return; smallOff = off;
+    for (const t of LINES.streams.children) if (t.geometry.small) t.visible = !(state.tv || off);
+  }
+  let flyWas = null;
+  function aimLines() {          // every frame: dashes keep about the same length on screen; in the flythrough, close to the ground, lines grow wider toward the camera
+    const fly = state.flyKm !== undefined && state.flyKm !== null, now = LINES.path || LINES.run;
+    if (now && (fly !== flyWas || now.fly !== fly)) {
+      flyWas = now.fly = fly; for (const k of ["path", "pathedge", "run", "runedge"]) if (LINES[k]) { const u = LINES[k].material.uniforms; u.uScale.value = fly ? 1 : 0; u.uClamp.value.y = fly ? 13 : 5.5; if (/edge/.test(k)) u.uGrow.value = fly ? 2 : 1.6; }
+      if (LINES.streams) LINES.streams.material.uniforms.uClamp.value.y = fly ? 6 : 3.6; for (const k of ["roads", "roadbed"]) if (LINES[k]) LINES[k].material.uniforms.uClamp.value.y = fly ? 6 : 3.2;
+    }
+    smallStreams(); const km = (px) => { const d = camera.position.distanceTo(controls.target), pk = Math.max(1, canvas.clientHeight) / (2 * d * Math.tan(camera.fov * Math.PI / 360)); return Math.pow(2, Math.round(Math.log2(px / pk) * 2) / 2); };
+    if (LINES.run) LINES.run.material.uniforms.uDash.value = km(13); for (const k of ["cities", "basin"]) if (LINES[k]) LINES[k].material.uniforms.uDash.value = km(11);
+  }
+  // the ground picture: relief with a little haze, then the areas (lakes, burned land, rain, reference layers). Painted again only when one of
+  // these changes, not for a new leaf or new flows
+  let groundWas = null, imgN = 0; const imgIds = new WeakMap(), imgId = (x) => (!x ? 0 : imgIds.get(x) || (imgIds.set(x, ++imgN), imgN));
   function drawTexture() {
-    const W = D.texW, Hh = D.texH, sc = W / 1600;
+    drawLines();
+    const sig = JSON.stringify([OVL.map((o) => (o.on && o.img ? [imgId(o.img), o.alpha] : 0)), state.fires, state.rain !== "off" && rainReady ? imgId(rainCanvas) + state.rain : ""]); if (sig === groundWas) return; groundWas = sig;
+    const W = D.texW, Hh = D.texH, sc = W / 1600; state.draws = (state.draws || 0) + 1;
     tctx.drawImage(baseImg, 0, 0, W, Hh);
+    tctx.globalCompositeOperation = "screen"; tctx.globalAlpha = 0.13; tctx.fillStyle = "#9fc0c4"; tctx.fillRect(0, 0, W, Hh); tctx.globalAlpha = 1;
+    tctx.globalCompositeOperation = "color-dodge"; tctx.fillStyle = "rgb(95,96,84)"; tctx.fillRect(0, 0, W, Hh); tctx.globalCompositeOperation = "source-over";          // the same haze and light in every view, so the relief reads and the lines stand out
     for (const o of OVL) if (o.on && o.img) { tctx.globalAlpha = o.alpha; tctx.drawImage(o.img, 0, 0, W, Hh); tctx.globalAlpha = 1; }
     if (state.rain !== "off" && rainReady) { tctx.globalAlpha = 0.62; tctx.drawImage(rainCanvas || rainImg, 0, 0, W, Hh); tctx.globalAlpha = 1; }
     tctx.lineJoin = tctx.lineCap = "round";
@@ -310,77 +550,7 @@
       tctx.fillStyle = "rgba(255,120,40,.10)"; tctx.strokeStyle = "rgba(255,140,60,.85)"; tctx.lineWidth = Math.max(1, sc * 1.6);
       for (const f of D.fires || []) for (const r of f.r) { path(r, true); tctx.fill(); tctx.stroke(); }
     }
-    if (state.contours) {
-      for (const c of CONT) {
-        tctx.strokeStyle = c.idx ? "rgba(255,226,170,.55)" : "rgba(255,226,170,.26)";
-        tctx.lineWidth = Math.max(0.6, sc * (c.idx ? 1.5 : 0.8)); path(c.a); tctx.stroke();
-      }
-    }
-    if (state.cities) {
-      tctx.fillStyle = "rgba(255,255,255,.07)"; tctx.strokeStyle = "rgba(235,235,255,.75)"; tctx.lineWidth = Math.max(1, sc * 1.4);
-      tctx.setLineDash([sc * 5, sc * 4]);
-      for (const c of D.cities || []) for (const r of c.r) { path(r, true); tctx.fill(); tctx.stroke(); }
-      tctx.setLineDash([]);
-    }
-    if (state.roads) {
-      const rs = (D.roads || []).slice().sort((a, b) => a.c - b.c);
-      for (const pass of [0, 1]) for (const r of rs) {
-        const w = sc * (r.c === 2 ? 3.6 : 2.4) * (D.key === "rogue" ? 0.8 : 1);
-        tctx.strokeStyle = pass ? (r.c === 2 ? "#f2c14e" : "#e9e2cf") : "rgba(0,0,0,.65)";
-        tctx.lineWidth = Math.max(pass ? 1 : 2, pass ? w : w + sc * 2); path(r.l); tctx.stroke();
-      }
-    }
-    if (state.canals) {          // irrigation canals and ditches: violet, so they read apart from natural streams
-      tctx.strokeStyle = "#c9a2ff";
-      for (const c of D.canals || []) { tctx.lineWidth = Math.max(1, sc * (c.n ? 1.8 : 1.1) * (D.key === "rogue" ? 0.8 : 1.3)); path(c.l); tctx.stroke(); }
-    }
-    // lakes
-    tctx.fillStyle = "#2f74a8";
-    for (const L of D.lakes) { tctx.beginPath(); for (let k = 0; k < L.r.length; k += 2) tctx[k ? "lineTo" : "moveTo"](L.r[k] * W, L.r[k + 1] * Hh); tctx.fill(); }
-    // streams, small first
-    const idx = Array.from({ length: NIN }, (_, i) => i).sort((a, b) => S.o[a] - S.o[b]);
-    const leafSegs = state.leaf ? new Set(state.leaf.path) : null;
-    for (const i of idx) {
-      const [a, b] = segPts(i); if (b - a < 2) continue;
-      tctx.beginPath();
-      for (let k = a; k < b; k++) tctx[k === a ? "moveTo" : "lineTo"](XY[2 * k] * W, XY[2 * k + 1] * Hh);
-      tctx.strokeStyle = streamColor(i); tctx.globalAlpha = 0.95;
-      tctx.lineWidth = Math.max(1, sc * (0.7 + S.o[i] * 0.75) * (D.key === "rogue" ? 0.9 : 1.6));
-      tctx.stroke();
-    }
-    tctx.globalAlpha = 1;
-    if (leafSegs) {     // leaf path in gold
-      tctx.strokeStyle = "#ffd34d"; tctx.lineWidth = Math.max(2, sc * 4.5);
-      for (const i of state.leaf.path) {
-        if (i >= NIN) continue; const [a, b] = segPts(i); tctx.beginPath();
-        for (let k = a; k < b; k++) tctx[k === a ? "moveTo" : "lineTo"](XY[2 * k] * W, XY[2 * k + 1] * Hh);
-        tctx.stroke();
-      }
-      const ov = state.leaf.overland;
-      if (ov && ov.length > 1) {
-        tctx.setLineDash([sc * 8, sc * 7]); tctx.beginPath();
-        ov.forEach((p, k) => tctx[k ? "lineTo" : "moveTo"](p[0] * W, p[1] * Hh)); tctx.stroke(); tctx.setLineDash([]);
-      }
-    }
-    // boundary
-    tctx.strokeStyle = "#e5483b"; tctx.lineWidth = Math.max(2, sc * 3.2);
-    for (const r of D.boundary) { tctx.beginPath(); for (let k = 0; k < r.length; k += 2) tctx[k ? "lineTo" : "moveTo"](r[k] * W, r[k + 1] * Hh); tctx.closePath(); tctx.stroke(); }
-    if (state.contours) {         // elevation labels on index contours, spaced along each line
-      const fs = Math.round(sc * 12); tctx.font = `600 ${fs}px Aptos, Calibri, Arial, sans-serif`;
-      tctx.textAlign = "center"; tctx.textBaseline = "middle"; tctx.lineWidth = Math.max(2, fs / 4);
-      tctx.strokeStyle = "rgba(0,0,0,.75)"; tctx.fillStyle = "#ffe2aa";
-      const gap = W * 0.22;
-      for (const c of CONT) {
-        if (!c.idx) continue; let run = gap * 0.5;
-        for (let k = 2; k < c.a.length; k += 2) {
-          const dx = (c.a[k] - c.a[k - 2]) * W, dy = (c.a[k + 1] - c.a[k - 1]) * Hh; run += Math.hypot(dx, dy);
-          if (run < gap || Math.hypot(dx, dy) < fs * 2) continue;
-          run = 0; let ang = Math.atan2(dy, dx); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
-          tctx.save(); tctx.translate((c.a[k] + c.a[k - 2]) / 2 * W, (c.a[k + 1] + c.a[k - 1]) / 2 * Hh); tctx.rotate(ang);
-          const t = UN.ft(c.lv); tctx.strokeText(t, 0, 0); tctx.fillText(t, 0, 0); tctx.restore();
-        }
-      }
-    }
+    tctx.fillStyle = LAKE; for (const L of D.lakes) { path(L.r, true); tctx.fill(); }
     texture.needsUpdate = true;
   }
 
@@ -395,8 +565,8 @@
   pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
   const dot = document.createElement("canvas"); dot.width = dot.height = 32;
   { const g = dot.getContext("2d"); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
-  const pMat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: 0xeaf6ff, size: 3.2 * Math.min(window.devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
-  const points = new THREE.Points(pGeo, pMat); scene.add(points);
+  const pMat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: 0xeaf6ff, size: 2.4 * Math.min(window.devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+  const points = new THREE.Points(pGeo, pMat); points.renderOrder = 8; scene.add(points);
   function spawn(k) {
     const r = Math.random() * pCum[pCum.length - 1]; let lo = 0, hi = pCum.length - 1;
     while (lo < hi) { const m = (lo + hi) >> 1; if (pCum[m] < r) lo = m + 1; else hi = m; }
@@ -404,7 +574,11 @@
   }
   for (let k = 0; k < NP; k++) spawn(k);
   const lift = span * 0.0015;
+  // 2.10.0: on the leaf's own path only 1 flow dot in 12 is drawn: together they covered the path's color on the larger creeks
+  function pathMask(L) { if (!L.onPath) { L.onPath = new Uint8Array(NIN); for (const i of L.path) if (i < NIN) L.onPath[i] = 1; } return L.onPath; }
+  // in the whole-trip view the other streams have no moving dots
   function stepParticles(dtSim, dtReal) {
+    const L = state.leaf, mask = L ? pathMask(L) : null;
     for (let k = 0; k < NP; k++) {
       let i = pSeg[k];
       pF[k] += (state.V[i] * 0.3048 * dtSim / 1000) / Math.max(S.len[i], 0.01);
@@ -416,7 +590,7 @@
       }
       if (pLife[k] < 0) { spawn(k); i = pSeg[k]; }
       const [u, v] = pointOnSeg(i, pF[k]);
-      pPos[3 * k] = (u - 0.5) * wkm; pPos[3 * k + 1] = heightUV(u, v) / 1000 * VEX + lift; pPos[3 * k + 2] = (v - 0.5) * hkm;
+      pPos[3 * k] = (u - 0.5) * wkm; pPos[3 * k + 1] = heightUV(u, v) / 1000 * VEX + lift - (mask && (state.tv ? !mask[i] || k % 36 : !mask[i] ? k % 3 : k % 12 && mask[i] && (i !== L.start || pF[k] >= L.startF)) ? 1e5 : 0); pPos[3 * k + 2] = (v - 0.5) * hkm;
     }
     pGeo.attributes.position.needsUpdate = true;
   }
@@ -430,23 +604,22 @@
   });
   const pinTex = spriteTex((g) => { g.fillStyle = "#fff"; g.strokeStyle = "#e5483b"; g.lineWidth = 6; g.beginPath(); g.arc(32, 32, 14, 0, 7); g.fill(); g.stroke(); });
   const leafSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: leafTex, sizeAttenuation: false, depthTest: false }));
-  leafSprite.scale.set(0.06, 0.06, 1); leafSprite.visible = false; leafSprite.renderOrder = 10; scene.add(leafSprite);
-  // v2.4: a swarm of 12 faint leaves at speeds spread evenly (in log terms) across the 80% travel-time range of the stream the
-  // leaf starts on, so the spread of likely arrival times can be seen, not only read (frequency framing, after Hullman and others)
+  leafSprite.scale.set(LEAF_SIZE, LEAF_SIZE, 1); leafSprite.visible = false; leafSprite.renderOrder = 10; scene.add(leafSprite);
+  // v2.4: a swarm of 12 faint leaves at speeds spread evenly (in log terms) across the travel-time range of each stream they
+  // are on, so the spread of likely arrival times can be seen, not only read (frequency framing, after Hullman and others)
   const ghostMat = new THREE.SpriteMaterial({ map: leafTex, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.45 });
   const GHOSTS = Array.from({ length: 12 }, () => { const sp = new THREE.Sprite(ghostMat); sp.scale.set(0.036, 0.036, 1); sp.visible = false; sp.renderOrder = 9; scene.add(sp); return { sp }; });
   function ghostsStart(L) {
-    const G = D.gauges[S.g[L.start]]; const rg = (G && G.rg) || (D.valid && D.valid.rgAll) || [0.5, 2];
-    GHOSTS.forEach((g, k) => { const q = (k + 0.5) / GHOSTS.length; const tf = Math.exp(Math.log(rg[0]) + (Math.log(rg[1]) - Math.log(rg[0])) * q); Object.assign(g, { m: 1 / tf, pi: L.pi, f: L.f, done: false }); });
+    GHOSTS.forEach((g, k) => { const q = (k + 0.5) / GHOSTS.length; Object.assign(g, { q, pi: L.pi, f: L.f, done: false }); });
   }
   function stepGhosts(dtSim) {
     const L = state.leaf;
     for (const g of GHOSTS) {
-      if (!state.swarm || !L || !L.gst || g.done) { g.sp.visible = false; continue; }
-      let t = dtSim * g.m, i = L.path[g.pi];
+      if (!state.swarm || state.tv || !L || !L.gst || g.done) { g.sp.visible = false; continue; }
+      let t = dtSim, i = L.path[g.pi];
       while (t > 0) {
         if (S.lake[i] >= 0) { g.pi++; g.f = 0; if (g.pi >= L.path.length) { g.done = true; break; } i = L.path[g.pi]; continue; }
-        const segT = S.len[i] * 1000 / (state.V[i] * 0.3048), need = (1 - g.f) * segT;
+        const rg = RG(i), segT = S.len[i] * 1000 / (state.V[i] * 0.3048) * rg[0] * Math.pow(rg[1] / rg[0], g.q), need = (1 - g.f) * segT;
         if (t < need) { g.f += t / segT; break; }
         t -= need; g.f = 0; g.pi++; if (g.pi >= L.path.length) { g.done = true; break; } i = L.path[g.pi];
       }
@@ -498,16 +671,47 @@
     return inside;
   }
 
-  function dropLeaf(u, v, label) {
-    if (!insideBoundary(u, v)) { say(`That spot drains to another watershed. Pick a point inside the red line.`); return; }
-    const ov = overland(u, v); const end = ov[ov.length - 1];
-    const s = nearestSeg(end[0], end[1], span) || nearestSeg(u, v, span);
+  // 2.10.0 "See the whole trip": the Rogue map starts the leaf on the same stream as the smaller map did. D.rr (build_pages.py) holds
+  // the Rogue map's reach for each reach here, -1 where that map does not draw the creek. rogueTrip() gives the first reach
+  // both maps have, the place the water enters it, the way there, and the length and time of that part.
+  function rogueTrip() {
+    const L = state.leaf, rr = D.rr; if (!L || !rr) return null;
+    let j = L.start, km = L.ovKm, sec = ovSec(L), via = L.overland.slice();
+    while (j >= 0 && j < NIN && rr[j] < 0) {
+      const f = j === L.start ? L.startF : 0; km += (1 - f) * S.len[j]; sec += (1 - f) * crossSec(j);
+      const [a, b] = segPts(j), cum = segCum[j], len = cum[cum.length - 1]; for (let k = a; k < b; k++) if (cum[k - a] > f * len) via.push([XY[2 * k], XY[2 * k + 1]]);
+      j = S.dn[j];
+    }
+    if (j < 0 || j >= NIN) return null;
+    const on = pointOnSeg(j, j === L.start ? L.startF : 0); via.push(on); return { rs: rr[j], on, via, km, sec, tot: wholeSec(L), ...wholeRange(L) };
+  }
+  const wholeSec = (L) => { const m = travel(L.start, L.startF).ms; return m[m.length - 1].t + ovSec(L); };
+  const wholeRange = (L) => { const m = travel(L.start, L.startF).ms, x = m[m.length - 1]; return { lo: x.tl + ovSec(L) * 0.5, hi: x.th + ovSec(L) * 2 }; };          // as showCard adds the downhill run
+  // place along one reach nearest to a point: { f, km }
+  function placeOnSeg(i, u, v) {
+    const [a, b] = segPts(i), cum = segCum[i], len = Math.max(cum[cum.length - 1], 1e-9); let best = { f: 0, km: Infinity };
+    for (let k = a; k < Math.max(b - 1, a + 1); k++) {
+      const n = Math.min(k + 1, b - 1), x0 = XY[2 * k] * kmPerU, y0 = XY[2 * k + 1] * kmPerV, dx = XY[2 * n] * kmPerU - x0, dy = XY[2 * n + 1] * kmPerV - y0, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.min(1, Math.max(0, ((u * kmPerU - x0) * dx + (v * kmPerV - y0) * dy) / l2)) : 0, d = Math.hypot(x0 + dx * t - u * kmPerU, y0 + dy * t - v * kmPerV);
+      if (d < best.km) best = { f: (cum[k - a] + Math.sqrt(l2) * t) / len, km: d };
+    }
+    return best;
+  }
+  // trip (from a smaller map's link, extras.js): { rs, on, via, km, sec }; the leaf takes that way to that reach
+  function dropLeaf(u, v, label, trip) {
+    let at = null; if (trip && trip.rs >= 0 && trip.rs < NIN) { at = placeOnSeg(trip.rs, trip.on[0], trip.on[1]); if (at.km > 0.3) at = null; }
+    if (!at) trip = null;
+    if (!trip && !insideBoundary(u, v)) { say(`That spot drains to another watershed. Pick a point inside the red line.`); return; }
+    const ov = trip ? trip.via.slice(0, -1) : overland(u, v); if (!ov.length) ov.push([u, v]); const end = ov[ov.length - 1];
+    const s = trip ? { seg: trip.rs, f: at.f } : nearestSeg(end[0], end[1], span) || nearestSeg(u, v, span);
     if (!s) return;
+    state.tv = null; leafSprite.scale.setScalar(LEAF_SIZE);          // a new leaf ends the whole-trip view
     const path = []; let i = s.seg; let g = 0;
     while (i >= 0 && g++ < 5000) { path.push(i); i = S.dn[i]; }
     const sp = pointOnSeg(s.seg, s.f); ov.push(sp);
     let ovKm = 0; for (let k = 1; k < ov.length; k++) ovKm += Math.hypot((ov[k][0] - ov[k - 1][0]) * kmPerU, (ov[k][1] - ov[k - 1][1]) * kmPerV);
-    state.leaf = { path, pi: 0, f: s.f, start: s.seg, startF: s.f, overland: ov, ovKm, ovT: 0, simT: 0, hold: 0, done: false, label, profile: null, u0: u, v0: v };
+    if (trip) ovKm = trip.km;
+    state.leaf = { trip, path, pi: 0, f: s.f, start: s.seg, startF: s.f, overland: ov, ovKm, ovT: 0, simT: 0, hold: 0, done: false, label, profile: null, u0: u, v0: v };
     if (state.rain !== "off") rainAt(u, v);
     pinSprite.position.copy(world(u, v, lift * 2)); pinSprite.visible = true;
     leafSprite.visible = true;
@@ -520,18 +724,38 @@
   // coordinates and ground elevation of the drop point: USGS 3DEP 1 m elevation (EPQS), read live; map terrain if that fails
   const uvToLonLat = (u, v) => [D.bbox[0] + u * (D.bbox[2] - D.bbox[0]), D.bbox[3] - v * (D.bbox[3] - D.bbox[1])];
   const llText = (lon, lat) => `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(5)}° ${lon >= 0 ? "E" : "W"}`;
+  // 2.10.0: the one place that asks USGS for the height of a dropped leaf's spot; the height is a line on the stream card
+  // (#groundline), in feet and metres. A unit switch redraws the text (putSpot) and asks nothing.
   let spotSeq = 0;
+  const ftm = (ft) => { const a = `${nf0(ft)} ft`, b = `${nf0(ft * 0.3048)} m`; return US ? `${a} (${b})` : `${b} (${a})`; };
+  function groundParts() {          // [the height with its source, what is near (a summit), the height alone]
+    const L = state.leaf; if (!L) return ["", "", ""];
+    const near = L.lon === undefined ? [] : HOOKS.ground.map((f) => { try { return f(L.lon, L.lat) || ""; } catch (e) { return ""; } }).filter(Boolean);
+    const live = L.elevFt !== undefined, h = live ? ftm(L.elevFt) : `about ${ftm(heightUV(L.u0, L.v0) * 3.28084)}`;
+    return [live ? `Ground: ${h}, USGS 1 m elevation data, ${fmtWhen(L.elevAt)}.` : `Ground: ${h}, from the map's own terrain (USGS elevation data).`, near.join(" "), h];
+  }
+  const groundText = () => groundParts().slice(0, 2).filter(Boolean).join(" ");
+  // Standard says the height; Science also names the data it came from (Standard has that under "Sources and dates")
+  function groundHTML() {
+    const [full, near, h] = groundParts();
+    return full && `<span class="stdw">Ground height at your spot: ${esc(h)}.</span><span class="sciw">${esc(full)}</span>${near ? " " + esc(near) : ""}`;
+  }
+  function putSpot() {
+    const L = state.leaf; if (!L) return; $("spot").textContent = `Your spot: ${llText(L.lon, L.lat)} (WGS84).`;
+    const g = $("groundline"); if (g) g.innerHTML = groundHTML();
+    const gs = $("groundsrc"); if (gs) gs.textContent = groundText();
+  }
   function showSpot(u, v) {
     const [lon, lat] = uvToLonLat(u, v); const seq = ++spotSeq; const L = state.leaf;
-    const put = () => {
-      const e = L.elevFt ? `ground ${UN.ft(L.elevFt)} (USGS 3DEP 1 m, read live ${fmtWhen(new Date())})` : `ground about ${UN.m(heightUV(u, v))} (map terrain, USGS 3DEP resampled)`;
-      $("spot").textContent = `Your spot: ${llText(lon, lat)} (WGS84), ${e}.`;
-    };
-    L.lon = lon; L.lat = lat; put();
+    L.lon = lon; L.lat = lat; putSpot(); window.__ground = { lon, lat, mesh: heightUV(u, v), epqs: null, on: "card" };
     fetch(`https://epqs.nationalmap.gov/v1/json?x=${lon.toFixed(6)}&y=${lat.toFixed(6)}&wkid=4326&units=Feet&includeDate=false`)
-      .then((r) => r.json()).then((j) => { const z = parseFloat(j.value); if (seq === spotSeq && z > -1000) { L.elevFt = Math.round(z * 10) / 10; put(); } }).catch(() => {});
+      .then((r) => r.json()).then((j) => { const z = parseFloat(j.value); if (seq === spotSeq && z > -1000) { L.elevFt = Math.round(z * 10) / 10; L.elevAt = new Date(); window.__ground.epqs = z * 0.3048; putSpot(); } }).catch(() => {});
   }
-  const ovSec = (L) => L && L.ovKm > 0.05 ? L.ovKm * 1000 / (ovSpeed(L.start) * 0.3048) : 0;
+  // a trip from a smaller map keeps that map's time for the first part, then follows later changes of flow as ovSpeed does
+  const ovSec = (L) => {
+    if (!L || !(L.ovKm > 0.05)) return 0; const v = ovSpeed(L.start); if (!L.trip) return L.ovKm * 1000 / (v * 0.3048);
+    if (!L.ovBase || (state.mode === "live" && !state.liveTried)) L.ovBase = v; return L.trip.sec * L.ovBase / v;
+  };
   function stepLeaf(dtSim, dtReal) {
     const L = state.leaf; if (!L || L.done) return;
     if (L.ovT < 1 && L.overland.length > 1) {        // overland run in river time, kept between 1.5 and 8 s on screen
@@ -564,14 +788,21 @@
       L.simT += need; tLeft -= need; L.f = 0; L.pi++;
       if (L.pi >= L.path.length) { L.done = true; break; }
       i = L.path[L.pi];
-      if (i >= NIN && !L.left) { L.left = true; $("leafstatus").textContent = `Leaf has left the ${D.name} watershed and keeps going toward ${D.milestones[D.milestones.length - 1].label}.`; }
+      if (i >= NIN && !L.left) {          // the edge of a smaller map: the leaf stays where its creek ends, and shell.js says what it joins and offers the whole trip
+        L.left = true; const j = joins(L), to = D.milestones[D.milestones.length - 1].label; $("leafstatus").textContent = j ? `Leaf joins ${/ River$/.test(j) ? "the " : ""}${j} at the edge of this map and keeps going toward ${to}.` : `Leaf has left the ${D.name} watershed and keeps going toward ${to}.`;
+      }
       if (S.lake[i] >= 0) break;
     }
-    if (L.done) { $("leafstatus").textContent = `Leaf reached ${D.milestones[D.milestones.length - 1].label} after ${fmtT(L.simT)} of river time.`; leafSprite.visible = false; return; }
+    if (L.done) { $("leafstatus").textContent = `Leaf reached ${D.milestones[D.milestones.length - 1].label} after ${fmtT(L.simT)} of river time.`; if (L.left) leafAtEdge(L); else leafSprite.visible = false; return; }
     if (i < NIN) { const [u, v] = pointOnSeg(i, L.f); leafSprite.position.copy(world(u, v, lift * 3)); }
-    else leafSprite.visible = false;
+    else leafAtEdge(L);
     $("leafclock").textContent = `River time: ${fmtT(L.simT)}`;
   }
+
+  // where the path meets the edge of a smaller map, and the first named stream past it ("" where USGS gives none)
+  const lastIn = (L) => { let k = -1; for (const i of L.path) if (i < NIN) k = i; else break; return k; };
+  const joins = (L) => { const k = lastIn(L), own = k >= 0 ? D.names[S.n[k]] : ""; for (const i of L.path) if (i >= NIN) { const n = D.names[S.n[i]]; if (n && n !== own) return n; } return ""; };
+  function leafAtEdge(L) { const k = lastIn(L); if (k < 0) { leafSprite.visible = false; return; } const [u, v] = pointOnSeg(k, 1); leafSprite.position.copy(world(u, v, lift * 3)); leafSprite.visible = true; }
 
   // ---------- long profile strip ----------
   const prof = $("profile"), pctx = prof.getContext("2d");
@@ -592,7 +823,8 @@
   }
   function drawProfile() {
     const dpr = Math.min(window.devicePixelRatio, 2); const w = prof.clientWidth, h = prof.clientHeight;
-    if (prof.width !== w * dpr) { prof.width = w * dpr; prof.height = h * dpr; }
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (prof.width !== pw || prof.height !== ph) { prof.width = pw; prof.height = ph; }      // the height too: a flythrough makes the strip shorter on a phone, and old labels stayed under the new ones
     pctx.setTransform(dpr, 0, 0, dpr, 0, 0); pctx.clearRect(0, 0, w, h);
     const L = state.leaf;
     pctx.font = "12px Aptos, Calibri, 'Segoe UI', Arial, sans-serif"; pctx.fillStyle = "#c9d4de";
@@ -617,12 +849,61 @@
     window.__stripLabels = { names: drawn, dist: [Math.round(dlX), Math.round(dlX + pctx.measureText(dl).width)] };
     // leaf marker
     let ld = null;
-    if (L.ovT < 1 && L.overland.length > 1) ld = 0;
+    if (state.flyKm !== undefined && state.flyKm !== null) ld = state.flyKm;      // 2.10.0: during a flythrough the dot is the flight's place, as the distance shown is; the map's own leaf keeps its own clock
+    else if (L.ovT < 1 && L.overland.length > 1) ld = 0;
     else if (!L.left && !L.done) { const cur = P.find((p) => p.n === L.pi && p.f >= L.f) || P.filter((p) => p.n === L.pi).pop(); if (cur) ld = cur.d; }
+    window.__stripDot = ld;
     if (ld !== null) { const p = P.reduce((a, b) => Math.abs(b.d - ld) < Math.abs(a.d - ld) ? b : a); pctx.fillStyle = "#f4a51c"; pctx.beginPath(); pctx.arc(X(p.d), Y(p.h), 6, 0, 7); pctx.fill(); }
   }
 
   // ---------- info card ----------
+  // 2.10.0: the card opens with the answer people drop a leaf for: when the water reaches the sea, in round words. Both lines
+  // are the last travel-time row of the same card (same seconds), rounded: hours under two days, then whole days.
+  function aboutT(s) {
+    const h = s / 3600, w = (n, u) => `${n} ${u}${n === 1 ? "" : "s"}`;
+    return h < 1 ? w(Math.max(1, Math.round(s / 60)), "minute") : Math.round(h) < 48 ? w(Math.round(h), "hour") : w(Math.round(h / 24), "day");
+  }
+  // The range is rounded outward (low end down, high end up): days to half days, hours and minutes to whole ones. Rounded the same way
+  // as the estimate, an end could land on it ("about 4 days, range 2 to 4 days" for 3 d 19 h in 2 d 2 h to 4 d 10 h). Where the
+  // estimate's own rounding still reaches an end, the estimate is shown to the half, then to the tenth. Only the words change: data-t, data-lo and data-hi are the unrounded seconds.
+  const UNIT = { minute: 60, hour: 3600, day: 86400 };
+  const unitOf = (s) => aboutT(s).split(" ")[1].replace(/s$/, "");
+  function leadWords(t, lo, hi) {
+    const R9 = (x) => Math.round(x * 1e6) / 1e6, w = (n, u) => `${n} ${u}${n === 1 ? "" : "s"}`, u = unitOf(t);
+    const ul = u === "day" && lo >= UNIT.day ? "day" : unitOf(lo), uh = u !== "day" && hi < 2 * UNIT[u] * (u === "hour" ? 24 : 30) ? u : unitOf(hi);
+    let out = null;
+    for (const [se, sr] of [[1, 1], [0.5, 1], [0.1, 1], [0.1, 0.1]]) {
+      const st = (x) => (x === "day" ? 0.5 : 1) * sr, n = R9(Math.round(t / UNIT[u] / se) * se), a = R9(Math.floor(lo / UNIT[ul] / st(ul) + 1e-9) * st(ul)), b = R9(Math.ceil(hi / UNIT[uh] / st(uh) - 1e-9) * st(uh));
+      out = { about: w(n, u), range: ul === uh ? `${a} to ${w(b, uh)}` : `${w(a, ul)} to ${w(b, uh)}`, n: n * UNIT[u], a: a * UNIT[ul], b: b * UNIT[uh] };
+      if (out.a < out.n && out.n < out.b) return out;
+    }
+    return out;
+  }
+  // the same words for a time on the opened card. Where the calculated range ends at or below the estimate itself, that end is shown as the estimate
+  function cardWords(t, lo, hi) {
+    if (lo < t && t < hi) { const wd = leadWords(t, lo, hi); return `${wd.about} (${wd.range})`; }
+    const end = (s, up) => { const u = unitOf(s), st = u === "day" ? 0.5 : 1, n = (up ? Math.ceil(s / UNIT[u] / st - 1e-9) : Math.floor(s / UNIT[u] / st + 1e-9)) * st; return `${n} ${u}${n === 1 ? "" : "s"}`; }, a = aboutT(t);
+    return `${a} (${lo < t ? end(lo) : a} to ${hi > t ? end(hi, true) : a})`.replace(/ (minute|hour|day)s? to (\S+ \1)/, " to $2");
+  }
+  // the way there, from the path's own stream names: each once, in order, stretches with no USGS name left out. One over 80 characters keeps its
+  // first stream and its last three, or last two, and says how many are between.
+  function routeNames(L) {
+    const n = []; for (const i of L.path) { const x = D.names[S.n[i]]; if (x && !n.includes(x)) n.push(x); }
+    const end = /Pacific/.test(D.milestones[D.milestones.length - 1].label) ? ["Pacific"] : [], all = n.concat(end); let r = all;
+    for (const keep of [3, 2]) { const k = n.length - 1 - keep; if (r.join(", ").length <= 80 || k < 1) continue; r = [n[0], `${k} more stream${k === 1 ? "" : "s"}`, ...n.slice(-keep), ...end]; }
+    return r.join(", ").length < all.join(", ").length ? r : all;
+  }
+  // the smaller map this leaf came from gave another time in words for the same trip and flow: one line says so, and why
+  function whyLine(L, wd) {
+    const p = L.trip; if (!p || !(p.tot > 0) || p.flow !== `${state.past ? state.past.iso : state.mode} ${state.mult}`) return "";
+    const o = p.lo > 0 && p.hi > 0 ? leadWords(p.tot, Math.min(p.lo, p.tot), Math.max(p.hi, p.tot)) : null, said = o ? o.about : aboutT(p.tot); if (said === wd.about && (!o || o.range === wd.range)) return "";
+    return `<p class="leadw">The ${esc(p.name)} map said about ${esc(said === wd.about ? `${said} (${o.range})` : said)}: the two maps split small streams' flow differently.</p>`;
+  }
+  function leadHTML(x, lakes) {
+    if (!x || !isFinite(x.t)) return "";
+    const to = x.label.replace(/^(the Pacific) at .*/, "$1"), lo = Math.min(x.tl, x.t), hi = Math.max(x.th, x.t), wd = leadWords(x.t, lo, hi);
+    return `<p class="lead" data-t="${Math.round(x.t)}" data-lo="${Math.round(lo)}" data-hi="${Math.round(hi)}">Your water reaches ${esc(to)} in about <b>${esc(wd.about)}</b></p><p class="leadr">Estimate range: ${esc(wd.range)}${lakes.length ? ", lake time not counted" : ""}</p><p class="leadn">${esc(routeNames(state.leaf).join(", "))}</p>${whyLine(state.leaf, wd)}`;
+  }
   function showCard(seg, f, pinned) {
     const i = seg; const nm = D.names[S.n[i]]; const G = D.gauges[S.g[i]];
     const m = state.monthUsed; const tr = travel(i, f || 0);
@@ -631,31 +912,37 @@
     tr.ms.forEach((x) => { x.t += extra; x.tl += extra * 0.5; x.th += extra * 2; });     // the downhill run keeps a half-to-double range
     const p50 = G.p50[doy()]; const lq = state.live[G.id];
     const vsN = state.liveOk && lq > 0 && p50 > 0 ? `${Math.round(lq / p50 * 100)}%` : "n/a";
+    const W2 = (std, sci) => `<span class="stdw">${esc(std)}</span><span class="sciw">${esc(sci)}</span>`;
+    // a row: [label, value, label as HTML, Science only (no value here, or a number only Science needs), always on the short card]
     const rows = [
-      ["Discharge", UN.q(state.Q[i])],
-      ["Mean speed", UN.spd(state.V[i])],
-      [`${state.past ? "That day" : "Today"} vs. normal ${MONTHS[day().getMonth()].slice(0, 3)} ${day().getDate()}`, vsN],
+      [US ? "Discharge (cfs is cubic feet of water per second)" : "Discharge (m³/s is cubic meters of water per second)", UN.q(state.Q[i]), W2(US ? "Water flowing here (cfs is cubic feet per second)" : "Water flowing here (m³/s is cubic meters per second)", US ? "Discharge (cfs is cubic feet of water per second)" : "Discharge (m³/s is cubic meters of water per second)")],
+      ["Mean speed", UN.spd(state.V[i]), W2("Average speed of the water", "Mean speed"), false, false, W2(UN.spdAbout(state.V[i]), UN.spd(state.V[i]))],
+      [`${state.past ? "That day" : "Today"} vs. normal ${MONTHS[day().getMonth()].slice(0, 3)} ${day().getDate()}`, vsN, W2(`${state.past ? "That day's flow" : "Flow today"} compared with what is normal for ${MONTHS[day().getMonth()]} ${day().getDate()}`, `${state.past ? "That day" : "Today"} vs. normal ${MONTHS[day().getMonth()].slice(0, 3)} ${day().getDate()}`), vsN === "n/a"],
     ];
     // travel time, with a rough range of half to double (the model's typical error)
-    tr.ms.forEach((x, k) => rows.push([k === 0 ? `Water reaches ${x.label} in` : `Reaches ${x.label} in`, `${fmtT(x.t)} (${fmtT(Math.min(x.tl, x.t))} to ${fmtT(Math.max(x.th, x.t))})`]));
-    if (S.fish && D.fishNames) { const m = S.fish[i]; const sp = D.fishNames.filter((_, b) => m & (1 << b)); rows.push(["Salmon, steelhead, lamprey (ODFW)", sp.length ? sp.join(", ") : "none mapped"]); }
+    tr.ms.forEach((x, k) => rows.push([k === 0 ? `Water reaches ${x.label} in` : `Reaches ${x.label} in`, `${fmtT(x.t)} (${fmtT(Math.min(x.tl, x.t))} to ${fmtT(Math.max(x.th, x.t))})`, null, false, false, W2(`about ${cardWords(x.t, Math.min(x.tl, x.t), Math.max(x.th, x.t))}`, `${fmtT(x.t)} (${fmtT(Math.min(x.tl, x.t))} to ${fmtT(Math.max(x.th, x.t))})`)]));
+    if (S.fish && D.fishNames) { const m = S.fish[i]; const sp = D.fishNames.filter((_, b) => m & (1 << b)); rows.push(["Salmon, steelhead, lamprey (ODFW)", sp.length ? sp.join(", ") : "none mapped", W2("Salmon, steelhead and lamprey", "Salmon, steelhead, lamprey (ODFW)"), !sp.length]); }
     const tw = twAt(i); const cF = (c) => `${c.toFixed(1)} °C (${Math.round(c * 9 / 5 + 32)} °F)`;
-    if (TW) rows.push(["August water temperature, modeled (NorWeST)", tw ? `${cF(tw.base)} in 1993-2011${tw.rise ? `; about ${cF(tw.base + tw.rise)} by the 2080s` : ""}` : "not modeled for this stream"]);
+    if (TW) rows.push(["August water temperature, modeled (NorWeST)", tw ? `${cF(tw.base)} in 1993-2011${tw.rise ? `; about ${cF(tw.base + tw.rise)} by the 2080s` : ""}` : "not modeled for this stream", W2("Water temperature in August (modeled, not measured)", "August water temperature, modeled (NorWeST)"), !tw]);
     // intakes on the same segment (three Shady Cove systems) are one stop
     const stops = []; tr.intakes.forEach((y) => { const l = stops[stops.length - 1]; if (l && l.time === y.time) l.xs.push(y.x); else stops.push({ time: y.time, tl: y.tl, th: y.th, xs: [y.x] }); });
     const nx = stops[0];
-    const itT = (y) => { const t = y.time + extra; return `${fmtT(t)} (${fmtT(Math.min(y.tl + extra * 0.5, t))} to ${fmtT(Math.max(y.th + extra * 2, t))})`; };
-    if (D.intakes) rows.push(["Next drinking-water intake downstream", nx ? `${[...new Set(nx.xs.map((x) => x.t))].join(", ")} (${nx.xs.map((x) => x.s).join("; ")}; ${nx.xs[0].w}): ${itT(nx)}` : "none mapped below this point"]);
+    const itT = (y, std) => { const t = y.time + extra, a = Math.min(y.tl + extra * 0.5, t), b = Math.max(y.th + extra * 2, t); return std ? `about ${cardWords(t, a, b)}` : `${fmtT(t)} (${fmtT(a)} to ${fmtT(b)})`; };
+    const nxT = (std) => (nx ? `${[...new Set(nx.xs.map((x) => x.t))].join(", ")} (${nx.xs.map((x) => x.s).join("; ")}; ${nx.xs[0].w}): ${itT(nx, std)}` : "none mapped below this point");
+    if (D.intakes) rows.push(["Next drinking-water intake downstream", nxT(false), null, !nx, false, W2(nxT(true), nxT(false))]);
+    rows.push(["Stream order", S.o[i], null, true]);
     const notes = [];
     if (!nm) notes.push("No official name in USGS data.");
-    if (extra) notes.push(`Times include ${UN.km(L.ovKm)} downhill from your spot to this stream, at an assumed ${UN.spd(ovSpeed(L.start))}.`);
+    if (extra && L.trip) notes.push(`Times include ${UN.km(L.ovKm)} from your spot to this stream, down the land and any creeks too small for this map, timed on the ${L.trip.name} map.`);
+    if (L && L.trip && fromLeaf && L.trip.tot > 0 && L.trip.flow === `${state.past ? state.past.iso : state.mode} ${state.mult}` && Math.abs(wholeSec(L) / L.trip.tot - 1) > 0.05) notes.push(`The ${L.trip.name} map gave about ${aboutT(L.trip.tot)} for the same trip. The two maps share out the flow of streams without a gauge over different areas, so their times can differ, most of all in dry months.`);
+    else if (extra) notes.push(`Times include ${UN.km(L.ovKm)} downhill from your spot to this stream, at an assumed ${UN.spd(ovSpeed(L.start))}.`);
     if (tr.lakes.length) {
       const hs = tr.lakes.map((n) => [n, holdDays(n)]);
       notes.push(`Passes ${tr.lakes.join(", ")}. Time held behind the dam is not counted in the times above.` +
         hs.filter((x) => x[1]).map(([n, h]) => ` At today's storage and release, water stays in ${n} about ${h.days < 2 ? `${Math.round(h.days * 24)} hours` : `${Math.round(h.days)} days`} on average (${UN.afs(h.af)} on ${new Date(h.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })} ÷ ${UN.q(h.q)} below the dam).`).join(""));
     }
     if (nx) nx.xs.filter((x) => /seasonal/i.test(x.ty)).forEach((x) => notes.push(`${x.s} draws from the ${x.w} mainly in summer.`));
-    if (stops.length > 1) notes.push(`Other drinking-water intakes downstream: ${stops.slice(1).map((y) => `${[...new Set(y.xs.map((x) => x.t))].join(", ")}, ${fmtT(y.time + extra)}`).join("; ")}.`);
+    if (stops.length > 1) { const all = (f) => `Other drinking-water intakes downstream: ${stops.slice(1).map((y) => `${[...new Set(y.xs.map((x) => x.t))].join(", ")}, ${f(y.time + extra)}`).join("; ")}.`; notes.push({ html: W2(all((t) => `about ${aboutT(t)}`), all(fmtT)) }); }
     const atGauge = G.seg === i;
     const mode = state.past ? `flow on ${state.past.label}` : state.mode === "live" && state.liveOk ? "live flow" : `typical ${MONTHS[m - 1]}`;
     // sources and dates for each number on the card
@@ -677,10 +964,11 @@
       : `. Estimated: no gauge upstream, so ${nrm} is scaled by today's flow ÷ ${gn > 0 ? `its ${nw(S.g[i])} ${esc(MONTHS[m - 1])} mean` : "EROM"} at ${gl} (${esc(UN.q(lq))} at ${esc(fmtWhen(state.liveAt[G.id]))}).` + ftNote("noUp", "F");
     const balNote = state.bal[i] === 1 ? " Raised to what the streams above it carry, so flow adds up where streams meet." : state.bal[i] === 2 ? ` Scaled down with the other ungauged inflow above the next gauge downstream, so the streams there add up to its ${isLive ? "reading" : "mean"} (by at most three quarters).` : "";
     const src = [
-      `<b>Discharge and speed:</b> NHDPlus monthly flow model (EROM, 1971-2000) for ${esc(MONTHS[m - 1])}${how}` +
+      ...(fromLeaf ? [`<b>Ground height:</b> <span id="groundsrc">${esc(groundText())}</span>`] : []),
+      `<b>${W2("Water flowing and speed", "Discharge and speed")}:</b> NHDPlus monthly flow model (EROM, 1971-2000) for ${esc(MONTHS[m - 1])}${how}` +
         `${balNote}${state.mult !== 1 ? ` Then set to ${Math.round(state.mult * 100)}% on the slider.` : ""} Speed scales with flow (exponent 0.34 at or below normal flow).`,
-      `<b>Today vs. normal:</b> ` + (isLive && p50 > 0 ? `${gl} ${state.past ? `daily mean on ${esc(state.past.label)}` : "now"}, against its USGS daily median for ${esc(MONTHS[day().getMonth()].slice(0, 3))} ${day().getDate()} (${esc(UN.q(p50))}).` : "no live reading at this gauge."),
-      `<b>Times:</b> length ÷ speed along NHDPlus stream lines, from the speeds above. The range in brackets is an 80% range: for each stream, it comes from the 10th to 90th percentile of model ÷ measured speed at the USGS gauge that stream is scaled from (all gauges pooled where a gauge has fewer than 30 measurements); the downhill run to the first stream uses half to double.` +
+      `<b>${W2("Flow compared with normal", "Today vs. normal")}:</b> ` + (isLive && p50 > 0 ? `${gl} ${state.past ? `daily mean on ${esc(state.past.label)}` : "now"}, against its USGS daily median for ${esc(MONTHS[day().getMonth()].slice(0, 3))} ${day().getDate()} (${esc(UN.q(p50))}).` : "no live reading at this gauge."),
+      `<b>Times:</b> length ÷ speed along NHDPlus stream lines, from the speeds above. The range in brackets comes from USGS speed measurements, each taken at one spot, not from timed trips: 0.72 to 1.09 of the time where the river drains 2,000 square km or more, 0.61 to 2.75 elsewhere; the downhill run to the first stream uses half to double. It was not tested for floods or droughts.` +
         (D.valid && D.valid.calSpeed ? ` Speeds above normal flow are calibrated to the timing of 350 storm peaks between USGS gauges (exponent ${D.valid.bHigh}, allowing flood waves to move ${D.valid.calC} times faster than the water). Checked against ${D.valid.nSpeed.toLocaleString("en-US")} USGS field measurements of water speed not used in the fit: the model's speed is a median ${D.valid.calSpeed.median} of measured, within 1.5 times for ${D.valid.calSpeed.within_1_5}% and within 2 times for ${D.valid.calSpeed.within_2}%. Flat-slope speeds on 80 Rogue main-stem segments (old dam pools, flat canyon reaches) were replaced with neighboring speeds. On the lower Rogue below Grants Pass, storm times may still run a little long.` : ""),
       `<b>Fish:</b> ODFW Fish Habitat Distribution (any use: spawning, rearing or migration), pulled Nov 30, 2026; matched to this stream line within about 100 m.`,
       `<b>Water temperature:</b> ${A("https://research.fs.usda.gov/rmrs/projects/norwest", "USFS NorWeST")} modeled August mean for this NHDPlus V2 reach (1993-2011 baseline and the 2080s A1B scenario), pulled Nov 30, 2026. Modeled, not measured; Oregon's limits are a 7-day average of daily highs, a different measure (13, 16 or 18 °C by use, OAR 340-041-0028).` +
@@ -689,11 +977,15 @@
       `<b>Drinking-water intakes:</b> public water systems that take water from a stream or lake, placed at town or plant level by the published river mile (Oregon DEQ) or the town (Oregon Health Authority), pulled Nov 30, 2026. Times run to the end of the stream segment holding the intake. Details: the reference page.`,
       `<b>Stream name, order and line:</b> USGS NHDPlus ${i < NIN && (D.key === "ashland" || D.key === "wagner") ? "HR (high resolution)" : "V2 (medium resolution)"}, pulled Nov 29 to 30, 2026.`,
     ];
-    $("card").innerHTML = `<h2>${esc(nm || "Unnamed stream")}</h2><p class="sub">Stream order ${S.o[i]} &middot; ${esc(mode)}${state.mult !== 1 ? ` &middot; ${Math.round(state.mult * 100)}% flow` : ""}</p>
-      <dl>${rows.map((r) => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join("")}</dl>
-      ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
-      <details class="srcs"><summary>Sources and dates</summary>${src.map((s) => `<p>${s}</p>`).join("")}</details>`;
-    const det = $("card").querySelector("details"); det.open = !!state.srcOpen; det.addEventListener("toggle", () => (state.srcOpen = det.open));
+    $("card").innerHTML = `${fromLeaf ? leadHTML(tr.ms[tr.ms.length - 1], tr.lakes) : ""}<h2>${esc(nm || "Unnamed stream")}</h2><p class="sub">${esc(mode[0].toUpperCase() + mode.slice(1))}${state.mult !== 1 ? ` &middot; ${Math.round(state.mult * 100)}% flow` : ""}</p>${fromLeaf ? `<p class="ground" id="groundline">${groundHTML()}</p>` : ""}
+      <dl>${rows.map((r, k) => `<div class="${[r[3] ? "scirow" : "", k > 1 ? "rest" : ""].filter(Boolean).join(" ")}"><dt>${r[2] || esc(r[0])}</dt><dd>${r[5] || esc(r[1])}</dd></div>`).join("")}</dl>
+      ${notes.map((n) => `<p class="note rest">${n.html || esc(n)}</p>`).join("")}
+      <button type="button" id="cardmore" aria-expanded="false" aria-controls="card">More about this stream</button>
+      <details class="srcs rest"><summary>Sources and dates</summary>${src.map((s) => `<p>${s}</p>`).join("")}</details>`;
+    const det = $("card").querySelector("details"); det.open = !!state.srcOpen;
+    // on a computer the card opens short, so the map keeps its room; the rest is one press away, and stays open once asked for (shell.css)
+    { const b = $("cardmore"), put = () => { $("cardwrap").classList.toggle("all", !!state.cardAll); b.setAttribute("aria-expanded", String(!!state.cardAll)); b.textContent = state.cardAll ? "Less" : "More about this stream"; };
+      put(); b.addEventListener("click", () => { state.cardAll = !state.cardAll; put(); if (!state.cardAll) $("cardwrap").scrollTop = 0; }); } det.addEventListener("toggle", () => (state.srcOpen = det.open));
     if (pinned) HOOKS.card.forEach((fn) => { try { fn(i, f || 0); } catch (e) { /* add-on failure must not break the card */ } });
     $("spotbox").hidden = !pinned;                      // the spot report belongs to the dropped leaf, not to a hovered stream
     $("cardwrap").hidden = false; state.cardSeg = i; state.cardF = f || 0; state.cardPinned = !!pinned;
@@ -702,7 +994,7 @@
 
   // ---------- labels ----------
   const labelEls = D.labels.map((l) => {
-    const el = document.createElement("span"); el.className = `lbl ${l.k}`; el.textContent = l.t; $("labels").appendChild(el);
+    const el = document.createElement("span"); el.className = `lbl ${l.k}${l.k === "r" && !/^I-/.test(l.t) ? " hw" : ""}`; el.textContent = l.t; $("labels").appendChild(el);
     return { el, p: world(l.u, l.v, lift * 4), k: l.k };
   });
   const gaugeEls = D.gauges.filter((g) => g.inShed && D.key !== "rogue" && g.u >= 0 && g.u <= 1 && g.v >= 0 && g.v <= 1).map((g) => {
@@ -788,11 +1080,11 @@
       return { short: r ? `${pctOf(r.v, s.usable)} full${r.snap ? " (snapshot)" : ""}` : "no reading", date: r && !r.snap ? r.date : "", rows, r };
     }
     const w = o.WTEQ, sd = o.SNWD, p = o.PREC; const rows = [];
-    if (w) rows.push(`Snow water ${UN.inch(w.v)}` + (w.m ? `, ${pctOf(w.v, w.m)} of median (${UN.inch(w.m)})` : w.v === 0 ? "" : ", no median for this date"));
+    if (w) rows.push(`Snow water (how deep the water would be if the snow melted) ${UN.inch(w.v)}` + (w.m ? `, ${pctOf(w.v, w.m)} of median (${UN.inch(w.m)})` : w.v === 0 ? "" : ", no median for this date"));
     else rows.push("Snow water: no reading");
     if (sd) rows.push(`Snow depth ${UN.inch(sd.v, 0)}`);
     if (p) rows.push(`Precipitation since Oct 1: ${UN.inch(p.v)}` + (p.m ? `, ${pctOf(p.v, p.m)} of median (${UN.inch(p.m)})` : ""));
-    return { short: w ? `${UN.inch(w.v)} SWE` : sd ? `${UN.inch(sd.v, 0)} snow` : "no reading", date: (w || sd || p || {}).date, rows };
+    return { short: w ? `${UN.inch(w.v)} snow water` : sd ? `${UN.inch(sd.v, 0)} snow` : "no reading", date: (w || sd || p || {}).date, rows };
   }
   function renderCond() {
     const box = $("condlist"); const parts = []; let latest = "";
@@ -862,20 +1154,137 @@
     $("rainhere").textContent = `Radar rain at your spot, last ${state.rain} hours: ${txt} (NOAA MRMS, radar only, loaded ${state.rainAt || "now"}).`;
   }
 
-  const PRI = { t: 0, pk: 0.5, cr: 1, cs: 1, r: 2, l: 3, s: 4, k: 4, g: 5 };
+  const PRI = { t: 0, pk: 0.5, cr: 1, cs: 1, r: 2, l: 3, s: 4, k: 4, g: 5, h: 6 };
   const allLabels = labelEls.concat(gaugeEls, condEls).sort((a, b) => PRI[a.k] - PRI[b.k]);
   window.addEventListener("resize", () => allLabels.forEach((L) => (L.w = 0)));
   // 2.9.0: shell.js adds its peak labels here, so they take part in the same no-overlap pass. L.up: px from the label's top to its map point
   const addLabels = (a) => { allLabels.push(...a); allLabels.sort((x, y) => PRI[x.k] - PRI[y.k]); };
+  // the whole-trip view's labels: towns near the path, the names of its own streams, and what it ends in
+  const endLabel = (() => { const el = document.createElement("span"); el.className = "lbl o"; el.style.display = "none"; $("labels").appendChild(el); return { el, p: new THREE.Vector3(), k: "o" }; })();
+  allLabels.unshift(endLabel);
+  function markTrip() {
+    const L = state.leaf, own = new Set(L.path.filter((i) => i < NIN).map((i) => D.names[S.n[i]]).filter(Boolean)), pts = leafLines().flat().map((p) => world(p[0], p[1], 0)), far = Math.min(6, Math.max(1.5, span * 0.03));
+    for (const l of allLabels) if (l !== endLabel) l.tv = (l.k === "t" || l.k === "s" && own.has(l.el.textContent)) && pts.some((p) => Math.hypot(p.x - l.p.x, p.z - l.p.z) < far);
+    const k = lastIn(L); if (k < 0) { endLabel.tv = false; return; }
+    const j = joins(L), out = L.path.some((i) => i >= NIN), t = out ? j : "Pacific Ocean", [u, v] = pointOnSeg(k, 1);
+    if (endLabel.el.textContent !== t) { endLabel.el.textContent = t; endLabel.w = 0; } endLabel.p.copy(world(u, v, lift * 4)); endLabel.up = -18; endLabel.tv = !!t;
+  }
+  // height labels (Settings, Contours): upright names on the map like the others, a few along each labeled line, placed after every other name
+  let tags = null;
+  function heightTags() {
+    if (tags) { for (const x of tags) { const s = UN.ft(x.lv); if (x.el.textContent !== s) { x.el.textContent = s; x.w = 0; } } return; }
+    tags = [];
+    for (const c of CONT) {
+      if (!c.idx) continue; const gap = 0.12; let run = gap * 0.5;
+      for (let k = 2; k < c.a.length; k += 2) {
+        run += Math.hypot(c.a[k] - c.a[k - 2], c.a[k + 1] - c.a[k - 1]); if (run < gap) continue; run = 0;
+        const el = document.createElement("span"); el.className = "lbl h"; el.textContent = UN.ft(c.lv); el.style.display = "none"; $("labels").appendChild(el);
+        tags.push({ el, p: world(c.a[k], c.a[k + 1], 0), k: "h", lv: c.lv });
+      }
+    }
+    addLabels(tags);
+  }
+  // 2.10.0 round 4: with a leaf on the map, the creek it is on, the next streams down its path and the freeway are named where they are in view:
+  // a name takes the best free spot beside its line and stays there until it no longer fits. A stream farther on is named where the path leaves the view.
+  const NAMED = Array.from({ length: 5 }, (_, k) => { const el = document.createElement("span"); el.className = k === 4 ? "lbl r" : "lbl n"; el.style.display = "none"; $("labels").appendChild(el); return { el, k: k === 4 ? "r" : "n", spot: null, text: "" }; });
+  const VIEW = [0, 0, 0, 0]; let nameT = 0, lost = false;
+  const px = (p, w, h) => { tmpV.set(p[0], p[1], p[2]).project(camera); return tmpV.z < 1 ? [(tmpV.x + 1) / 2 * w, (1 - tmpV.y) / 2 * h] : null; };
+  const hits = (r, list) => list.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+  function wantedNames() {          // [[text, points of its line, "at" beside the line | "exit" where the path leaves the view]...]
+    const L = state.leaf, at = L.path[L.pi], out = [], seen = new Set(), from = L.pts ? Math.max(0, L.pts.findIndex((q) => q.i === at)) : 0, pts = L.pts || [];
+    const own = pts[from] ? pts[from].nm : ""; if (own) { seen.add(own); out.push([own, pts.filter((q) => q.nm === own).map((q) => q.p), "at"]); }
+    const ahead = pts.slice(from);
+    for (const i of L.path.slice(L.pi)) { const n = D.names[S.n[i]]; if (!n || seen.has(n)) continue; seen.add(n); if (out.length < 3) out.push([n, i < NIN ? ahead.filter((q) => q.nm === n).map((q) => q.p) : [], "at", ahead]); }
+    const st = D.names[S.n[L.start]]; if (st && !seen.has(st)) { while (out.length < 3) out.push(null); out.push([st, pts.filter((q) => q.nm === st).map((q) => q.p), "at"]); }          // the creek it started in, while that is in view
+    return out;
+  }
+  // a small map of the screen, 4 px to a cell: 1 = another line (highway, stream, canal, height line is left out), 2 and up = the leaf's path, by name
+  let near = null, nearW = 0, nearH = 0;
+  function lineCells(w, h, names) {
+    const W = nearW = Math.ceil(w / 4) + 1, Hh = nearH = Math.ceil(h / 4) + 1; if (!near || near.length !== W * Hh) near = new Uint8Array(W * Hh); else near.fill(0);
+    const draw = (a, b, v) => { let x = a[0], y = a[1], X = b[0], Y = b[1]; if (Math.max(x, X) < 0 || Math.min(x, X) > w || Math.max(y, Y) < 0 || Math.min(y, Y) > h) return; const n = Math.min(4000, Math.ceil(Math.max(Math.abs(X - x), Math.abs(Y - y)) / 3) || 1); for (let k = 0; k <= n; k++) { const i = Math.round((x + (X - x) * k / n) / 4), j = Math.round((y + (Y - y) * k / n) / 4); if (i >= 0 && j >= 0 && i < W && j < Hh) near[j * W + i] = v; } };
+    const mark = (p, v) => { let a = null; for (const q of p) { const b = px(q, w, h); if (a && b) draw(a, b, v); a = b; } };
+    const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), on = new Set(state.leaf.path);
+    const ball = (l) => { if (!l.ball) l.ball = new THREE.Box3().setFromPoints(l.p.map((q) => new THREE.Vector3(...q))).getBoundingSphere(new THREE.Sphere()); return fr.intersectsSphere(l.ball); };
+    for (const l of streamList) if (!on.has(l.i) && !(smallOff && l.o < 2) && ball(l)) mark(l.p, 1);
+    if (state.roads) for (const r of ROADS) if (ball(r)) mark(r.p, 1);
+    const P = state.leaf.pts || []; let a = null; for (const q of P) { const b = px(q.p, w, h); if (a && b) draw(a, b, 2 + Math.max(0, names.indexOf(q.nm))); a = b; }
+  }
+  // what is nearest the name's box r: true when that is the path (its stretch called `own`, or any stretch when own is < 0)
+  function besideOwn(r, own) {
+    const c = (v, m) => Math.min(m - 1, Math.max(0, Math.round(v / 4))); let x0 = c(r[0], nearW), y0 = c(r[1], nearH), x1 = c(r[2], nearW), y1 = c(r[3], nearH), hit = false;
+    const see = (i, j) => { const v = near[j * nearW + i]; if (!v) return 0; if (v === 1 || own >= 0 && v !== 2 + own) return -1; hit = true; return 0; };
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) if (see(i, j) < 0) return false;
+    for (let k = 1; k < 9 && !hit; k++) {          // ring by ring, to about 32 px
+      const X0 = Math.max(0, x0 - k), X1 = Math.min(nearW - 1, x1 + k), Y0 = Math.max(0, y0 - k), Y1 = Math.min(nearH - 1, y1 + k); let bad = false;
+      for (let i = X0; i <= X1; i++) { if (y0 - k >= 0 && see(i, Y0) < 0) bad = true; if (y1 + k < nearH && see(i, Y1) < 0) bad = true; }
+      for (let j = Y0; j <= Y1; j++) { if (x0 - k >= 0 && see(X0, j) < 0) bad = true; if (x1 + k < nearW && see(X1, j) < 0) bad = true; }
+      if (bad) return false;
+    }
+    return hit;
+  }
+  const SPOTS = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.5, -1], [-0.5, 1], [0.5, 1], [-0.5, -1], [0.85, -1], [-0.85, 1], [0.85, 1], [-0.85, -1], [1, -0.5], [-1, 0.5], [1, 0.5], [-1, -0.5]];          // where a name may stand beside a point of its line
+  function placeNames(w, h, placed) {
+    const L = state.leaf, live = L && !state.tv && state.labels && !(state.flyKm !== undefined && state.flyKm !== null);
+    if (!live) { for (const N of NAMED) { N.spot = null; N.el.style.display = "none"; } return new Set(); }
+    const V = state.view || VIEW, box = V[2] > V[0] ? V : [0, 0, w, h], now = performance.now(), pick = now - nameT > 250 || lost && now - nameT > 60, M = 12; lost = false;
+    const size = (N, t, two) => { const s = two ? t.replace(/^(to )?(.*) (\S+)$/, "$1$2\n$3") : t; if (N.text !== t || N.said !== s) { N.text = t; N.said = s; N.el.textContent = s; N.w = 0; N.spot = null; } if (!N.w) { N.el.style.display = ""; N.w = N.el.offsetWidth + 6; N.h = N.el.offsetHeight + 4; } };
+    const rect = (N, s) => { const c = px(s.p, w, h); return c && [c[0] + s.dx - N.w / 2, c[1] + s.dy - N.h / 2, c[0] + s.dx + N.w / 2, c[1] + s.dy + N.h / 2]; };
+    const fits = (r) => r && r[0] > box[0] + M && r[2] < box[2] - M && r[1] > box[1] + M && r[3] < box[3] - M && !hits(r, placed);
+    let want = null, line = null, tags = null;
+    if (pick) {
+      nameT = now; want = wantedNames(); const step = Math.max(1, Math.ceil((L.pts || []).length / 700)); line = []; (L.pts || []).forEach((q, k) => { if (k % step) return; const c = px(q.p, w, h); if (c) line.push([c[0], c[1], q.nm]); }); tags = [...new Set((L.pts || []).map((q) => q.nm))]; lineCells(w, h, tags);
+      if (state.roads) { const rp = ROADS.filter((r) => r.n && /^I-/.test(r.n)); if (rp.length) want[4] = [rp[0].n, rp.flatMap((r) => r.p), "on"]; }
+    }
+    const lp = px(leafSprite.position.toArray(), w, h);
+    const mine = (N, r, how) => besideOwn(r, how === "exit" ? -1 : tags.indexOf(N.text));          // nearer its own stretch of the path than any other line
+    const best = (N, P, how) => {          // the cheapest free spot: close to the middle of the view but clear of the leaf, and not over the path
+      let b = null, bc = 1e9; const step = Math.max(1, Math.ceil(P.length / 1500)), cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2; let last = -1e9, lx = 0, ly = 0;
+      for (let k = 0; k < P.length; k += step) {
+        const c = px(P[k], w, h); if (!c || c[0] < box[0] || c[0] > box[2] || c[1] < box[1] || c[1] > box[3] || Math.hypot(c[0] - lx, c[1] - ly) < 7) continue; lx = c[0]; ly = c[1];
+        for (const [dx, dy] of how === "on" ? [[0, 0]] : SPOTS.map(([a, b]) => [a * (N.w / 2 + 9), b * (N.h / 2 + 9)])) {
+          const r = [c[0] + dx - N.w / 2, c[1] + dy - N.h / 2, c[0] + dx + N.w / 2, c[1] + dy + N.h / 2]; if (!fits(r) || how !== "on" && !mine(N, r, how)) continue;
+          let over = 0; for (const q of line) if (q[0] > r[0] - 5 && q[0] < r[2] + 5 && q[1] > r[1] - 5 && q[1] < r[3] + 5) over++;
+          const d = how === "exit" ? 4 * k / P.length * -100 : Math.abs(Math.hypot(c[0] - (lp ? lp[0] : cx), c[1] - (lp ? lp[1] : cy)) - 120) * 0.6 + Math.hypot(c[0] - cx, c[1] - cy) * 0.25, cost = d + over * (how === "exit" ? 60 : 45);
+          if (cost < bc) { bc = cost; b = { p: P[k], dx, dy }; }
+        }
+      }
+      return b;
+    };
+    const names = new Set();
+    NAMED.forEach((N, k) => {
+      if (pick) {
+        const q = want[k]; if (!q) { N.spot = null; N.text = ""; }
+        else {
+          const inView = q[1].some((p, j) => { if (j % 4) return false; const c = px(p, w, h); return c && c[0] > box[0] && c[0] < box[2] && c[1] > box[1] && c[1] < box[3]; });
+          if (inView || q[2] === "on" || !q[3]) { size(N, q[0], N.text === q[0] && N.two && N.spot); if (N.spot) { const r = rect(N, N.spot); if (N.spot.exit || !fits(r) || q[2] === "at" && !mine(N, r, "at")) N.spot = null; } if (!N.spot) { N.two = false; size(N, q[0]); N.spot = best(N, q[1], q[2]); if (!N.spot && q[2] === "at" && / /.test(q[0])) { N.two = true; size(N, q[0], true); N.spot = best(N, q[1], q[2]); } } }          // two lines of text where one is too wide
+          else {          // not in view: "to Bear Creek" where the path leaves the view, once
+            const A = q[3].map((x) => x.p); let e = 0; for (; e < A.length; e++) { const c = px(A[e], w, h); if (!c || c[0] < box[0] || c[0] > box[2] || c[1] < box[1] || c[1] > box[3]) break; }
+            if (NAMED.slice(0, k).some((o) => o.spot && o.spot.exit) || !e) { N.spot = null; N.text = ""; }
+            else { N.two = false; size(N, `to ${q[0]}`); const X = A.slice(Math.floor(e * 0.55), e); let b = best(N, X, "exit"); if (!b && / /.test(q[0])) { N.two = true; size(N, `to ${q[0]}`, true); b = best(N, X, "exit"); } N.spot = b && Object.assign(b, { exit: true }); }
+          }
+        }
+      }
+      const r = N.spot && rect(N, N.spot), ok = r && !hits(r, placed) && r[0] > box[0] && r[2] < box[2] && r[1] > box[1] && r[3] < box[3];
+      N.el.style.display = ok ? "" : "none"; if (N.spot && !ok) lost = true;          // its spot was just taken (the leaf came by): look again at once
+      if (N.text) names.add(N.text.replace(/^to /, ""));
+      if (ok) { placed.push(r); N.el.style.transform = `translate(${((r[0] + r[2]) / 2).toFixed(1)}px, ${((r[1] + r[3]) / 2).toFixed(1)}px)`; }
+    });
+    return names;
+  }
   const tmpV = new THREE.Vector3();
   function placeLabels() {
-    const w = canvas.clientWidth, h = canvas.clientHeight; const placed = [];
+    const w = canvas.clientWidth, h = canvas.clientHeight; const placed = (state.clear || []).slice();          // buttons over the map (shell.js)
+    if (state.leaf && !state.tv) for (const [s, r] of [[leafSprite, 0.72 * LEAF_SIZE * h], [pinSprite, 9]]) if (s.visible) { const c = px(s.position.toArray(), w, h); if (c) placed.push([c[0] - r, c[1] - r, c[0] + r, c[1] + r]); }
+    const named = placeNames(w, h, placed), leafy = !!state.leaf && !state.tv;
     for (const L of allLabels) {         // priority order; a label that would overlap one already placed is hidden
       tmpV.copy(L.p).project(camera);
-      let vis = (L.k === "cs" ? state.snow : L.k === "cr" ? state.res : state.labels && (L.k !== "r" || state.roads) && (L.k !== "k" || state.canals)) && tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
-      const x = (tmpV.x + 1) / 2 * w, y = (1 - tmpV.y) / 2 * h;
+      let vis = (state.tv || L === endLabel ? !!state.tv && L.tv && state.labels : L.k === "cs" ? state.snow : L.k === "cr" ? state.res : state.labels && (L.k !== "r" || state.roads) && (L.k !== "k" || state.canals) && (L.k !== "h" || state.contours) && !(leafy && (L.k === "g" || (L.k === "s" || L.k === "r") && named.has(L.el.textContent)))) && tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
+      let x = (tmpV.x + 1) / 2 * w; const y = (1 - tmpV.y) / 2 * h;
       if (vis) {
         if (!L.w) { L.el.style.display = ""; L.w = L.el.offsetWidth + 4; L.h = L.el.offsetHeight + 2; }
+        if (L === endLabel) x = Math.min(Math.max(x, L.w / 2 + 6), w - L.w / 2 - 6);          // whole, also where the sea is at the screen's edge
+        else if ((state.tv || leafy) && (x - L.w / 2 < 0 || x + L.w / 2 > w)) { L.el.style.display = "none"; continue; }          // no town cut off at the edge
         const up = L.up === undefined ? L.h / 2 : L.up, r = [x - L.w / 2, y - up, x + L.w / 2, y - up + L.h];
         if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) vis = false; else placed.push(r);
       }
@@ -963,11 +1372,21 @@
   const sbox = $("q"), slist = $("results");
   function renderResults(res) {
     slist.innerHTML = ""; res.forEach((r) => { const li = document.createElement("li"); const b = document.createElement("button"); b.type = "button"; b.textContent = r.t; b.addEventListener("click", () => { slist.innerHTML = ""; sbox.value = r.t; flyTo(r.uv); dropLeaf(r.uv[0], r.uv[1], r.t); }); li.appendChild(b); slist.appendChild(li); });
-    $("searchmsg").textContent = sbox.value.trim().length >= 2 && !res.length ? "No match in this watershed. Try a street number and name, or tap the map." : "";
+    const q = sbox.value.trim();
+    if (q.length < 2 || res.length) $("searchmsg").textContent = "";
+    else offerRogue("No match in this watershed. Try a street number and name, or tap the map.", "q=" + encodeURIComponent(q.slice(0, 120)), `Search for "${q.length > 40 ? q.slice(0, 40) + "..." : q}" on the Rogue River map`);
+  }
+  // 2.10.0: the Rogue River map covers the whole basin, so a search or spot this page can't place goes there as a link, in the
+  // link's # part (extras.js reads #q= and #at=). All text is set as text, never as HTML. Not on the Rogue page itself.
+  const ROGUE = D.key === "rogue" ? null : (window.SHEDS_NAV || []).find((n) => n.key === "rogue") || null;
+  function offerRogue(msg, hash, text) {
+    const m = $("searchmsg"); m.textContent = msg; if (!ROGUE || !hash) return;
+    const a = document.createElement("a"); a.href = `${ROGUE.href}#${hash}`; a.className = "torogue"; a.textContent = text; m.appendChild(document.createTextNode(" ")); m.appendChild(a);
   }
   sbox.addEventListener("input", () => renderResults(search(sbox.value)));
   $("searchform").addEventListener("submit", (e) => { e.preventDefault(); const r = search(sbox.value); if (r[0]) { slist.innerHTML = ""; flyTo(r[0].uv); dropLeaf(r[0].uv[0], r[0].uv[1], r[0].t); } else renderResults(r); });
   function flyTo(uv) {
+    HOOKS.fly.forEach((f) => { try { f(uv); } catch (e) { /* an add-on must not stop the move */ } });
     const p = world(uv[0], uv[1]); const d = Math.max(span * 0.18, controls.minDistance * 3);
     controls.target.copy(p); camera.position.set(p.x, p.y + d * 0.75, p.z + facing * d * 0.85); controls.update();
   }
@@ -1028,14 +1447,14 @@
   const spWrap = $("speeds");
   SPEEDS.forEach((s, k) => { const b = document.createElement("button"); b.type = "button"; b.textContent = s.t; b.setAttribute("aria-pressed", k === state.speedIdx); b.addEventListener("click", () => { state.speedIdx = k; spWrap.querySelectorAll("button").forEach((x, j) => x.setAttribute("aria-pressed", j === k)); }); spWrap.appendChild(b); });
   document.querySelectorAll('input[name="colorby"]').forEach((r) => r.addEventListener("change", () => { state.colorBy = r.value; drawTexture(); }));
-  $("showlabels").addEventListener("change", (e) => { state.labels = e.target.checked; });
-  for (const k of ["snow", "res"]) $("show" + k).addEventListener("change", (e) => { state[k] = e.target.checked; });
-  $("rainmode").addEventListener("change", (e) => { state.rain = e.target.value; loadRain(); });
-  for (const k of ["contours", "cities", "roads", "canals"]) $("show" + k).addEventListener("change", (e) => { state[k] = e.target.checked; drawTexture(); });
-  $("showswarm").addEventListener("change", (e) => { state.swarm = e.target.checked; });
+    $("rainmode").addEventListener("change", (e) => { state.rain = e.target.value; loadRain(); });
+  for (const k of LAYERKEYS) {          // the boxes show what is on now; what the visitor changes is kept for the next visit
+    const b = $("show" + k); b.checked = state[k];
+    b.addEventListener("change", (e) => { state[k] = picked[k] = e.target.checked; try { localStorage.setItem("wsLayers", JSON.stringify(picked)); } catch (x) { /* storage blocked */ } drawTexture(); });
+  }
   const setContourNote = () => {
     $("contournote").textContent = (D.contours ? `Contours every ${UN.ft(D.contours.iv)}, labeled every ${UN.ft(D.contours.ix)}${US ? "" : " (traced at whole-foot levels)"}. ` : "") +
-      `Contours and terrain: USGS 3DEP elevation, pulled Nov 29, 2026. City limits and highways: US Census TIGERweb (current), pulled Nov 30, 2026. Irrigation canals and ditches (violet): Jackson County GIS, pulled Nov 30, 2026, Jackson County only; the leaf does not follow them. Watershed line: USGS Watershed Boundary Dataset. Page built ${BUILT}.`;
+      `Contours and terrain: USGS 3DEP elevation, pulled Nov 29, 2026. City limits and highways: US Census TIGERweb (current), pulled Nov 30, 2026. Irrigation canals and ditches (violet): Jackson County GIS, pulled Nov 30, 2026, Jackson County only; the leaf does not follow them. Leaf path: the pink line with a white edge; dashes are the run downhill to the first stream. Watershed line: USGS Watershed Boundary Dataset. Page built ${BUILT}.`;
   };
   setContourNote();
   // units switch: redraw everything that shows a number
@@ -1045,7 +1464,7 @@
     setArea(); setContourNote(); updateSourceLine(); renderCond(); drawTexture();
     if (state.rain !== "off") { const lg = CND.rainLegend[state.rain]; if (lg) $("rainlegend").innerHTML = lg.slice(0, 12).map((e) => `<span><i style="background:${esc(e.c)}"></i>${esc(rng(e.t))}</span>`).join("") + `<span>${US ? "inches" : "millimetres"}</span>`; if (state.leaf) rainAt(state.leaf.u0, state.leaf.v0); }
     if (state.cardSeg !== undefined && !$("cardwrap").hidden) showCard(state.cardSeg, state.cardF, state.cardPinned);
-    if (state.leaf) { showSpot(state.leaf.u0, state.leaf.v0); }
+    if (state.leaf) putSpot();
   });
 
   // ---------- data download (CSV and GeoJSON, made in the browser) ----------
@@ -1087,7 +1506,7 @@
     const L = state.leaf; if (!L) return; const pts = leafPoints();
     const gj = { type: "FeatureCollection", features: [
       { type: "Feature", properties: { name: "Leaf path", watershed: D.name, flow: state.mode === "live" && state.liveOk ? "live" : "typical month", flowPercent: Math.round(state.mult * 100),
-        hoursToEdge: pts.length ? +(pts[pts.length - 1].t / 3600).toFixed(2) : null, note: "Estimates only. Times often within a factor of two." },
+        hoursToEdge: pts.length ? +(pts[pts.length - 1].t / 3600).toFixed(2) : null, note: "Estimates only; we found no timed trip on these rivers to check them against." },
         geometry: { type: "LineString", coordinates: pts.map((p) => [+p.lon.toFixed(6), +p.lat.toFixed(6), +p.h.toFixed(1)]) } },
       { type: "Feature", properties: { name: "Drop point", groundElevationFt: L.elevFt || null }, geometry: { type: "Point", coordinates: [+L.lon.toFixed(6), +L.lat.toFixed(6)] } }] };
     save(`Watershed ${D.name} leaf path ${stamp()}.geojson`, JSON.stringify(gj), "application/geo+json");
@@ -1115,9 +1534,13 @@
     if (state.rain !== "off" && state.leaf && state.rainSpot) rows.push([`radar rain, last ${state.rain} h`, "your spot", "", "NOAA MRMS QPE (radar only)", state.leaf.lat.toFixed(6), state.leaf.lon.toFixed(6), new Date().toISOString(), state.rainSpot, "", "", "", "", "", "legend range of the pixel color"]);
     save(`Watershed ${D.name} conditions ${stamp()}.csv`, toCSV(rows), "text/csv");
   });
-  $("paneltoggle").addEventListener("click", () => { const p = $("panel"); const open = p.hidden; p.hidden = !open; $("paneltoggle").setAttribute("aria-expanded", open); });
-  $("panelclose").addEventListener("click", () => { $("panel").hidden = true; $("paneltoggle").setAttribute("aria-expanded", "false"); $("paneltoggle").focus(); });
-  if (window.matchMedia("(min-width: 60em)").matches) { $("panel").hidden = false; $("paneltoggle").setAttribute("aria-expanded", "true"); }
+  $("paneltoggle").addEventListener("click", () => { const p = $("panel"); const open = p.hidden; p.hidden = !open; $("paneltoggle").setAttribute("aria-expanded", open); keepPanel(open); });
+  $("panelclose").addEventListener("click", () => { $("panel").hidden = true; $("paneltoggle").setAttribute("aria-expanded", "false"); $("paneltoggle").focus(); keepPanel(false); });
+  // 2.10.0: closed on a first visit, so the map has the room; on a wide screen the visitor's own last choice is kept
+  const wide = () => window.matchMedia("(min-width: 60em)").matches;
+  function keepPanel(open) { if (wide()) try { localStorage.setItem("wsPanel", open ? "1" : "0"); } catch (e) { /* storage blocked */ } }
+  let panelWas = null; try { panelWas = localStorage.getItem("wsPanel"); } catch (e) { /* storage blocked */ }
+  if (panelWas === "1" && wide()) { $("panel").hidden = false; $("paneltoggle").setAttribute("aria-expanded", "true"); }
 
   let refreshT = 0;
   function refresh() {
@@ -1130,7 +1553,7 @@
     let t;
     if (state.past) {
       const q = state.live[main.id];
-      t = `Replay of ${esc(state.past.label)}: USGS daily mean flow at ${state.past.n} of ${D.gauges.length} gauges (approved data, or provisional for recent days), spread to every stream the same way as live flow. ${A(LINK.usgs(main.id), "USGS " + main.id)} ${esc(main.name)}: ${q > 0 ? esc(UN.q(q)) : "no daily mean that day"}.`;
+      t = `Replay of ${esc(state.past.label)}: USGS daily mean flow at ${state.past.n} of ${D.gauges.length} gauges (approved data, or provisional for recent days), spread to every stream the same way as live flow. The range on travel times was not tested for days like this one. ${A(LINK.usgs(main.id), "USGS " + main.id)} ${esc(main.name)}: ${q > 0 ? esc(UN.q(q)) : "no daily mean that day"}.`;
     } else if (state.mode === "live" && state.liveOk) {
       const q = state.live[main.id];
       t = `Live: ${A(LINK.usgs(main.id), "USGS " + main.id)} ${esc(main.name)}, ${q > 0 ? esc(UN.q(q)) : "no reading"}${state.liveAt[main.id] ? " at " + esc(fmtWhen(state.liveAt[main.id])) : ""}, provisional.`;
@@ -1172,7 +1595,7 @@
   // ---------- nav + titles ----------
   // short names on the tabs (the page title carries the full name); the full name is the tooltip and the accessible name
   $("nav").innerHTML = window.SHEDS_NAV.map((n) => `<a ${n.key === D.key ? 'aria-current="page" ' : ""}href="${esc(n.href)}" title="${esc(n.name)}" aria-label="${esc(n.name)} watershed">${esc(n.short || n.name)}</a>`).join("");
-  const setArea = () => { $("arealine").textContent = `${UN.area(D.areaKm2)} (USGS NHDPlus). Water leaves at ${D.milestones[0].label}.`; };
+  const setArea = () => { $("arealine").innerHTML = `${esc(UN.area(D.areaKm2))} (USGS <span class="stdw">stream data</span><span class="sciw">NHDPlus</span>). Water leaves at ${esc(D.milestones[0].label)}.`; };
   setArea();
 
   // ---------- loop ----------
@@ -1191,7 +1614,7 @@
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false);
-    camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+    camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); sizeLines(w, h);
     if (!userMoved && !state.leaf) frameCamera();
   }
   window.addEventListener("resize", resize);
@@ -1204,7 +1627,7 @@
     stepLeaf(sim, dt); stepGhosts(sim);
     controls.update();
     for (const f of HOOKS.frame) try { f(dt); } catch (e) { /* an add-on must not stop the map */ }
-    placeLabels();
+    aimLines(); placeLabels();
     renderer.render(scene, camera);
     if (t - profT > 120) { drawProfile(); profT = t; }
     requestAnimationFrame(frame);
@@ -1213,7 +1636,7 @@
   baseImg.src = "data:image/jpeg;base64," + D.tex;
   // shared with extras.js and play.js (and handy for testing). v2.7 adds for play.js: camera, controls, scene, renderer,
   // leafSprite (the moving leaf), leafPoints() (the leaf's route with distance and time) and HOOKS.frame
-  window.__shed = { addLabels, camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
+  window.__shed = { RG, drawn, tripView, joins, routeNames, cardWords, streamColor, rogueTrip, placeOnSeg, MULT: mult, FLOW: flowSel, loadPast, mapKey, drawProfile, leafLines, groundText, offerRogue, ROGUE, PATH_COLOR, aboutT, leadWords, addLabels, camera, controls, scene, renderer, leafSprite, leafPoints, D, S, NIN, state, dropLeaf, search, OVL, HOOKS, drawTexture, uvToLonLat, lonlatToUV, heightUV, insideBoundary, flyTo,
     UN, esc, A, LINK, fmtWhen, fmtDay, fmtT, travel, ovSec, MONTHS, doy, gaugeRatio,
     usgsItems, usgsLatest, usgsIds,
     snap: () => { renderer.render(scene, camera); return canvas.toDataURL("image/jpeg", 0.85); }, get US() { return US; }, refresh, showCard, pointOnSeg, segPts, XY, kmPerU, kmPerV, condVals, CND };

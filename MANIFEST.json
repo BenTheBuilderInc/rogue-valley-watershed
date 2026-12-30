@@ -1,12 +1,12 @@
 {
- "made": "2026-12-28",
- "source_version": "2.9.0",
+ "made": "2026-12-30",
+ "source_version": "2.10.0",
  "addresses": "Oregon Address Points kept, others removed",
  "files": [
   {
    "file": ".github/scripts/build_site.py",
-   "bytes": 14046,
-   "sha256": "6dbfd09f63ade24b9e355a501cb698948749bf08f93d5069d6d2d88afd9ebf08"
+   "bytes": 24844,
+   "sha256": "c7e318d1ae041e879e375033683edfd732d9f6750bea927354268c2b00263228"
   },
   {
    "file": ".github/workflows/pages.yml",
@@ -47320,18 +47320,18 @@
   },
   {
    "file": "CHANGELOG.md",
-   "bytes": 33621,
-   "sha256": "2211bdf4acf9109426f02471549e79184e516580dbfeb1f08d0ce170a25db8d2"
+   "bytes": 41796,
+   "sha256": "d67f1e81fd074cda396a2b90e0c10f4693c875909813e2b60e89b4dd0c194183"
   },
   {
    "file": "CITATION.cff",
-   "bytes": 4624,
-   "sha256": "cf881ce6c8987328fa570015cf2dd11cfd5fb2ece5b6bfb1bf88ef5a56fb27f4"
+   "bytes": 4422,
+   "sha256": "e89218bb0e8d122ce13f9dd977e2a86063a3b47c8fd96632ad5a8ccdffc7f08e"
   },
   {
    "file": "codemeta.json",
-   "bytes": 3133,
-   "sha256": "f61be0cd73c2b2adfc643d456c4eea0a4dc6db946e7a5e60b74ea6f25aba42a1"
+   "bytes": 3135,
+   "sha256": "9b09c3ed7abf2467d81d7a5e78cfc24f1a553d6864048b79d75d855bb357bc4d"
   },
   {
    "file": "data/accuracy_log.csv",
@@ -47484,14 +47484,29 @@
    "sha256": "f34446bf875b5fb0dcd93819ffe1d9e182d46634ee855f5d904c6c4ac7cdbc95"
   },
   {
+   "file": "home-phone.webp",
+   "bytes": 76686,
+   "sha256": "4244e2a42e17c10d791fd371bd7bab19c4781f54ba18387fa515fa3424d7536f"
+  },
+  {
+   "file": "home-wide.webp",
+   "bytes": 93864,
+   "sha256": "61c3519541f6b1243a4ed4ab07d70351e402e371f01fd93c605e4dbf7946991f"
+  },
+  {
+   "file": "home.json",
+   "bytes": 51612,
+   "sha256": "a41a72b7286031dbeb6f975d597034626466d2cc27001fafb40800ff6fff8b8e"
+  },
+  {
    "file": "LICENSE",
    "bytes": 1086,
    "sha256": "f9c1b62276d721dd68ea76e3caf5126314d05dfb7a5816327f30c7c0acfd86c0"
   },
   {
    "file": "LICENSE-DATA.md",
-   "bytes": 2042,
-   "sha256": "bb789cfa2c65bf8fd57ddc12dbe9c3626c96c0f668c2ea89c76de8dce52fbf52"
+   "bytes": 2043,
+   "sha256": "c16bbbbcc2c603549feefcb979dea8b04cde48bcda95f973947c645e04e95a6a"
   },
   {
    "file": "LICENSES/three.js-MIT.txt",
@@ -47500,13 +47515,13 @@
   },
   {
    "file": "play.js",
-   "bytes": 188332,
-   "sha256": "dad2a8dcdfb0bd33e5aaa6dc8fe607aa8e6121ad9dca129191959407102fc325"
+   "bytes": 203086,
+   "sha256": "2a5fb732ee6dc0cd9056aa8ee8e5407221b4a1c6df9f91c8ef663efc7e09132a"
   },
   {
    "file": "README.md",
-   "bytes": 7573,
-   "sha256": "637e7f7fb6e469d9ceb705cd1d696d193e3a4f2bc09dcddfa873e96110d154cd"
+   "bytes": 7575,
+   "sha256": "5ae1b0e7e12d86bffdf6dad107e68c51aeceb710ce8f91433349e080eb0ac23a"
   },
   {
    "file": "scripts/build_data.py",
@@ -47515,8 +47530,8 @@
   },
   {
    "file": "scripts/build_pages.py",
-   "bytes": 12715,
-   "sha256": "15e95ebac8d9d54de19688216f4775904bbabe98a1912a26994d62be34dfa3c5"
+   "bytes": 17406,
+   "sha256": "b955b08dba0d49b1464c11625a98ac5268e12cf709cdc04b45b8c4b86c23dfdc"
   },
   {
    "file": "scripts/build_reference.py",
@@ -47530,8 +47545,8 @@
   },
   {
    "file": "scripts/common.py",
-   "bytes": 3530,
-   "sha256": "3a6e13fa4582b1c1bee4a8af1dacb67fca614009f95b6202fba232d38a6f0912"
+   "bytes": 3553,
+   "sha256": "2792ce1c5f7799d80cccaaca93c84415329503d179d64a1b26aef289f573ba09"
   },
   {
    "file": "scripts/feed_check.py",
@@ -47629,9 +47644,14 @@
    "sha256": "e18472999b49563d2bc40579a860b9e710f158e09d7e5ac7455de26ed1abccf7"
   },
   {
+   "file": "scripts/home_corner.py",
+   "bytes": 1185,
+   "sha256": "6b656b409c7e45e9cdf118c4ce178a7f46141690fb83f749c29e7c24de8381d8"
+  },
+  {
    "file": "scripts/make_archive.py",
-   "bytes": 2519,
-   "sha256": "c7487ab9fbef594d2ce906c03c564daf5c273f78b8906905df3f128b4f483adc"
+   "bytes": 2629,
+   "sha256": "3e8190b3d070f090b89b922f8ecbd5b6d6bea1c0eb4f8a41164f045ecd269732"
   },
   {
    "file": "scripts/normals.py",
@@ -47674,6 +47694,16 @@
    "sha256": "96908293d97a33ed4ca73731eac7021b549b9290c85c6559ca76973d1891675f"
   },
   {
+   "file": "scripts/rogue_match.py",
+   "bytes": 2808,
+   "sha256": "44a722878234936f49b5cd68d19ce80e84227898080d9cba180d57bc8808d4cf"
+  },
+  {
+   "file": "scripts/serve_site.py",
+   "bytes": 626,
+   "sha256": "5ee8c5c543d76e2d92db76aa34d0b1fe0c82c74e0478c4205c202ff613ed29ec"
+  },
+  {
    "file": "scripts/streamstats_check.py",
    "bytes": 4085,
    "sha256": "0302d468d25ba7e7bda9eae4fbe796a19a2f22f474394abdd02d80ef49fc4f5e"
@@ -47690,43 +47720,43 @@
   },
   {
    "file": "shell.css",
-   "bytes": 15262,
-   "sha256": "d2c75509a67a95bff4c7136c807ead7e988ef84c8fb78224f10f979aeb88d736"
+   "bytes": 25494,
+   "sha256": "3c981a01cfb97a4e990f41a9f1ed904a92c2754adde027d8160b8f791f0a380f"
   },
   {
    "file": "shell.js",
-   "bytes": 53591,
-   "sha256": "c84387840af63b4809144c41196edafc1556a93d0f2eb65b47f4dec2a88ac094"
+   "bytes": 76926,
+   "sha256": "8ce4b955c58507a4fa2e1ce72e3927b6df4bb7d9ee9ef60b3889d4cfb0e50142"
   },
   {
    "file": "src/engine.js",
-   "bytes": 97308,
-   "sha256": "3cb5bc7a490bec2358d42a4f434c1b423cc1b00740c0e0e31c30c2301c85aefd"
+   "bytes": 148164,
+   "sha256": "d40452fabeaa5e3fb3d6cc1b3eeae474bb132e97596049b534632357efe3ddb4"
   },
   {
    "file": "src/extras.js",
-   "bytes": 93855,
-   "sha256": "82ad4d494378f096f948ebc4a246cc6b816e238f8007b50c1cffaf77c8fb2b6c"
+   "bytes": 97554,
+   "sha256": "298f08f26dc85dea8ba1baf38900d0db708ccde583a30845bc49a2baa29ebeb6"
   },
   {
    "file": "src/guides.html",
-   "bytes": 15225,
-   "sha256": "e7a95069edbe32ee4dd5924663ab1e681513650e81509e43afbdc42cd89f46f1"
+   "bytes": 15762,
+   "sha256": "d31e2ba892a1724f028167e08c6a5cd531692afffcae77fcc4343c7875d96cd1"
   },
   {
    "file": "src/guides_es.html",
-   "bytes": 16977,
-   "sha256": "58929a8acea798d5fb09338459ee5bc52b5be970c6292634840afb8c65bcb6c4"
+   "bytes": 18672,
+   "sha256": "8eeac2b17b12232f46fa668024c9ba9d06e5b8185da4d28f9e9e42f8966cbf97"
   },
   {
    "file": "src/methods.html",
-   "bytes": 97558,
-   "sha256": "bbb260730f284cfd23d89baeac8e97ee77b3b2583677b43566f321d8ca06d57e"
+   "bytes": 103328,
+   "sha256": "727ae0558331104de07ad9186937ead6ab653e92135896e74577d443a443402c"
   },
   {
    "file": "src/play.js",
-   "bytes": 210613,
-   "sha256": "cbb4fb52458ce56c74a7b015aabe44eb31545f4a653476a88d145768e3a058f7"
+   "bytes": 226344,
+   "sha256": "97c802e65e913459357634ecd91d6170b609a41abfecc78785e6bc44c40b8458"
   },
   {
    "file": "src/reference.html",
@@ -47735,18 +47765,18 @@
   },
   {
    "file": "src/shell.css",
-   "bytes": 15262,
-   "sha256": "d2c75509a67a95bff4c7136c807ead7e988ef84c8fb78224f10f979aeb88d736"
+   "bytes": 25303,
+   "sha256": "f5f3b8f58ce5aa3b18bcf56c2d121f5289ffce45ffbd94abfb8bc64988072da5"
   },
   {
    "file": "src/shell.js",
-   "bytes": 61248,
-   "sha256": "9850ecbe7cfc293cb7bbaca2dad5b5181abda70c480b625cd5e0d7c0e3b95b51"
+   "bytes": 87811,
+   "sha256": "a95134894f161f0c9211d15868903369b4036f193fd29865033ec20ce7d995cd"
   },
   {
    "file": "src/template.html",
-   "bytes": 23886,
-   "sha256": "1e084baadec420bf0ec7088909abe41e9c1cee586ed9ae4dca6caafdc97607c5"
+   "bytes": 25269,
+   "sha256": "f79f2bb243a838c9b54ea096a62b2597e1ba8f10abfe0797b96fa28e2047495e"
   },
   {
    "file": "tests/compare_outputs.py",
@@ -47760,8 +47790,8 @@
   },
   {
    "file": "tests/js/load_engine.mjs",
-   "bytes": 10254,
-   "sha256": "04a6022200dad5bebac8b8da5330ea5a1d724b7d2e76de5a682b9deee4c67d8b"
+   "bytes": 10505,
+   "sha256": "7fbe1c4627da9027dc4c0ee2693c13d55e971c9f1bd43a27a0a55e66f6f0af60"
   },
   {
    "file": "tests/js/package-lock.json",
@@ -47774,24 +47804,44 @@
    "sha256": "e568c4a354206e490162bbf25f28c84c758dd9765098265214636302c2f732ab"
   },
   {
+   "file": "tests/js/test_card_words.mjs",
+   "bytes": 3075,
+   "sha256": "92b4963ee5e70be603df9992713f88a1d9b164b9864014672ae1a7b231b1a3a1"
+  },
+  {
    "file": "tests/js/test_engine_props.mjs",
-   "bytes": 26610,
-   "sha256": "5daab99699f698f558132ed5a35abac24e2612a3ef98dbe0468a30911b61d33d"
+   "bytes": 26587,
+   "sha256": "a0f95d3338af6dfe720d2bcbac2ee29d8a12aaf3626010177c0c602fd7d7fba7"
   },
   {
    "file": "tests/js/test_games.mjs",
-   "bytes": 28541,
-   "sha256": "10be8d02b96083d32b1f9e76ac1c81389dac70af5fd1908b9301a6775fda2fe5"
+   "bytes": 28521,
+   "sha256": "464c77d2ba9ea44f82d256219d219cef0822060e3f40fa3cb45ee5feff182174"
   },
   {
    "file": "tests/js/test_play.mjs",
-   "bytes": 40919,
-   "sha256": "62f702b7d949a8b60f0b55eb9ee087098a518e8037ddb4bd9aa7ed701b21497c"
+   "bytes": 40939,
+   "sha256": "a19e0a02710930f0840eae204c76270b8842a5508afc08f470662d5d2d550e10"
+  },
+  {
+   "file": "tests/js/test_range.mjs",
+   "bytes": 2290,
+   "sha256": "55f835d62a3f7f5ebae58f5695ce0009b96456642fefa0272442584d3cfabd00"
+  },
+  {
+   "file": "tests/js/test_shares.mjs",
+   "bytes": 4477,
+   "sha256": "8e4bdd31a748f8e9cfad69130cc0735609cb4e641f1e6a35c54c7831ca5d9392"
   },
   {
    "file": "tests/js/test_shell.mjs",
    "bytes": 16841,
    "sha256": "be4e896a2e3436bb00ff489fa63102f6e90878fa39a4f634ab528b9bbfd901f1"
+  },
+  {
+   "file": "tests/js/test_trip.mjs",
+   "bytes": 4399,
+   "sha256": "81515729be8bb5d9bf8f973dd64953e141d934a0f0d10694f2f22221c76a59c6"
   },
   {
    "file": "tests/js/time_engine.mjs",
@@ -47804,29 +47854,54 @@
    "sha256": "39dbacb58268ac0185a564062ea5e5fb0b1d08dede0d201c1deb0b76d6d32bac"
   },
   {
+   "file": "tests/overlay.py",
+   "bytes": 778,
+   "sha256": "34091e47a67e2fc833ae8fa532679a0452f87de47a07b33e4fc4dc69204a44b8"
+  },
+  {
    "file": "tests/run_all.py",
-   "bytes": 2911,
-   "sha256": "c9afaa50b73d1d4ab938d8a55d95260749676e9a422bce10775fc3b728866bfd"
+   "bytes": 3476,
+   "sha256": "477bd7c62a1996497831547eb30dbc45d95382e2d60cff4db09e6e9e9a26359b"
   },
   {
    "file": "tests/test_build_props.py",
-   "bytes": 8162,
-   "sha256": "27fc7a5cf3541b8e614ee7fd8d97b418cc41ba9dac576f3fe5e4ac596bbd2dd7"
+   "bytes": 8270,
+   "sha256": "bd7ac579a9b58a0957fba9d8b9095b9524ff29550e0603bbbd40739ac60db132"
   },
   {
    "file": "tests/test_fold_browser.py",
-   "bytes": 15076,
-   "sha256": "c2aa1cbecc52017ad911dbc2888cff4e5c8daee90ae572b58f0e4b033ad9486f"
+   "bytes": 17628,
+   "sha256": "022fd785cc141039ebdfabf2f099c87dab2a6f86b11a6c460ff4f964de8815c2"
   },
   {
    "file": "tests/test_phone_fixes_browser.py",
-   "bytes": 21435,
-   "sha256": "a87bd67f804164173dace62a41d9785a181297457117211a849f2df79533b645"
+   "bytes": 23393,
+   "sha256": "4e1b3419a32f42dc769b36218c46a4f1014bff5913136e7b087ae9513275f681"
+  },
+  {
+   "file": "tests/test_round2_browser.py",
+   "bytes": 20070,
+   "sha256": "5fd10c177e7df9f3f5d83a471feecf708be18e1d2fa6691df15f9235179f84e1"
+  },
+  {
+   "file": "tests/test_round3_browser.py",
+   "bytes": 21343,
+   "sha256": "f6efd11485168c6d5a344e89289c90d6afff2824f10058bb97a0367fd9d187f4"
+  },
+  {
+   "file": "tests/test_round4_browser.py",
+   "bytes": 26341,
+   "sha256": "cbaea4f2965b8d2d7f9e6dc2f1a70fe1872d11745fe8d082ec85e1948f6f917f"
   },
   {
    "file": "tests/test_shell_browser.py",
-   "bytes": 29563,
-   "sha256": "9839fdf24e625e22abad965b7cbe90adcd39465f144d9a4ac1a831fae2e97c86"
+   "bytes": 29837,
+   "sha256": "9aea576bc733e31e146e071eb4825365b370ca95773e8d43fc718fd3faa5c2c1"
+  },
+  {
+   "file": "tests/test_six_fixes_browser.py",
+   "bytes": 45119,
+   "sha256": "e0daac7446e25e515707d860f2dad30a77ed18df7d001138229cde525c51e669"
   },
   {
    "file": "tests/validate_offline.py",
@@ -47840,63 +47915,63 @@
   },
   {
    "file": "Watershed Applegate River 11 30 26.html",
-   "bytes": 1772014,
-   "sha256": "f65073f4789f05d395f11460a01bbd300b8f3db6fc88e87dabe1d31b16899d54"
+   "bytes": 1821126,
+   "sha256": "bff9b85b546767892cede48daa6b371e4c05f27df914812e94bf15d5c2ffbe64"
   },
   {
    "file": "Watershed Ashland Creek 11 29 26.html",
-   "bytes": 1375465,
-   "sha256": "0acdc6ce45688fbbfd95f413f0c8c6828330e7f9fe84d9fba8f0c8a81082102e"
+   "bytes": 1423435,
+   "sha256": "09e89b9d02e6b2e8bed99116919baa3cf15d98d4b264e7e3a4e49bbcbe22d75b"
   },
   {
    "file": "Watershed Bear Creek 11 29 26.html",
-   "bytes": 2065365,
-   "sha256": "3884e3889ba832e0e7be2baa54ad7265263a63c5ce10f390c1011aa5d7261072"
+   "bytes": 2112995,
+   "sha256": "a545a08cb577eaa654c52d3f814efe8bf8297fb4cad00b91ae59d1f5e108b81d"
   },
   {
    "file": "Watershed Evans Creek 11 30 26.html",
-   "bytes": 1684121,
-   "sha256": "4cf42249cec0de1f0fab4c37ec4b59b93032c78b97f50ac1d7b02301729ddeb1"
+   "bytes": 1731144,
+   "sha256": "ccf51ca2d231e19780436ea1e54a5ed16992f20ce4988ce3aab00fc3e1e9546a"
   },
   {
    "file": "Watershed guides 11 30 26.html",
-   "bytes": 15909,
-   "sha256": "af83524cf4a71454329e6a072a70d40efbdf9bb46110d04b7c7bac3f9206e3da"
+   "bytes": 16446,
+   "sha256": "b8d6fa26033d8449025882a0521407bf32ba323a342926a15a00c13595a1ca6e"
   },
   {
    "file": "Watershed guides Spanish 11 30 26.html",
-   "bytes": 17606,
-   "sha256": "d4ade510c1feb7f9a7e208db0ff7fc9acff0fd900346cded870589a42b325acb"
+   "bytes": 19356,
+   "sha256": "4e964cc6aca84eeea27c820c2d28655fa894b89a1fb0825e95ca910b43592fa4"
   },
   {
    "file": "Watershed Illinois River 11 30 26.html",
-   "bytes": 1985308,
-   "sha256": "b19a03434bff4a7cef04109cd23a962e6129fbef712ba1e5518e57c01b03b5d7"
+   "bytes": 2034895,
+   "sha256": "2a098dd064879e3fd8aadbc02fd8c7a428cb8be8443de62b456d0af12ae4adae"
   },
   {
    "file": "Watershed Little Butte Creek 11 30 26.html",
-   "bytes": 1453817,
-   "sha256": "e5079197eef7a5b3c2aff80422cf172a00b8759b5adca43decb92d14a7acb71f"
+   "bytes": 1500971,
+   "sha256": "bfc19819e1a66b3ddd012b2f441548d4bc2fca0571f0ed53748ad5f59b0bb7a5"
   },
   {
    "file": "Watershed methods 11 30 26.html",
-   "bytes": 98187,
-   "sha256": "485a6e1c91e4ed569a8aaafa81fc9023442f1ab154c03913b9c8b05a25d89f97"
+   "bytes": 103957,
+   "sha256": "cc1e4a70c066273cc05fedd108ba4ab90c9da7c9f65af3e09c17876c09c3bb88"
   },
   {
    "file": "Watershed reference 12 1 26.html",
-   "bytes": 408145,
-   "sha256": "c1815f0b9047ba1149d3ca9c9551b2568a2f4ce49ac2662910ae098051fc3535"
+   "bytes": 408148,
+   "sha256": "cdd66fe66a16dc06b8cc2bc419587c20619478f2b31353837954224d0c0c644e"
   },
   {
    "file": "Watershed Rogue River 11 29 26.html",
-   "bytes": 3079026,
-   "sha256": "64edbbef10e4e979d3decd6b543f1e204ebd6f3a5455367073f88a12f69e6b65"
+   "bytes": 3125445,
+   "sha256": "760f2541d4267b0e54150bfd8beda561963b7b600b9e0fba68621d56153eacc9"
   },
   {
    "file": "Watershed Wagner Creek 11 29 26.html",
-   "bytes": 1589848,
-   "sha256": "838aa404b1405a66a86039c1a1a5fd3d0e877f5c3b2b6c0e0cfa20612809e7ca"
+   "bytes": 1640596,
+   "sha256": "8ee47611c541cf3da90e8b9cde5c6c673169b9b4e83771a698daba3da65dfa09"
   }
  ]
 }

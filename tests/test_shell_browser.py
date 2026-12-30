@@ -25,8 +25,8 @@ WANT = {(390, 844, True): ("phone", "sheet"), (390, 844, False): ("phone", "shee
         (1024, 768, True): ("tablet", "side"), (1024, 768, False): ("desktop", "fixed"), (1440, 900, True): ("desktop", "fixed"), (1440, 900, False): ("desktop", "fixed")}
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from overlay import Overlay as Quiet
 
 
 def serve():
@@ -58,7 +58,7 @@ def main():
         if not cond: fails.append(name)
 
     with sync_playwright() as pw:
-        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=[] if os.environ.get("WS_GPU") else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
 
         def open_page(url, w, h, coarse, block=False):
             ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=coarse, is_mobile=coarse and w < 600, device_scale_factor=2 if w < 600 else 1, accept_downloads=True)
@@ -122,8 +122,8 @@ def main():
                     g = pg.evaluate("() => [document.documentElement.dataset.fold || '', document.querySelector('header.top').getBoundingClientRect().left]")
                     check(f"{tag}: side panel folds away and back", f[0] == "1" and f[1] <= 1 and f[2] == "hidden" and g[0] == "" and abs(g[1]) <= 1, json.dumps([f, g]))
                 if want_lay == "fixed":
-                    cr = pg.evaluate("() => document.getElementById('cardwrap').getBoundingClientRect().right")
-                    check(f"{tag}: detail panel on the right", abs(cr - (w - 0.6 * 16)) <= 2, str(cr))
+                    cr = pg.evaluate("() => { const c = document.getElementById('cardwrap').getBoundingClientRect(), s = document.querySelector('header.top').getBoundingClientRect(); return [c.left, c.right, s.left, s.right]; }")
+                    check(f"{tag}: the stream card is in the left panel", cr[0] >= cr[2] - 1 and cr[1] <= cr[3] + 1 and cr[1] < w / 2, str(cr))          # round 5: it was a box at the right
                     pg.evaluate("() => { const p = document.getElementById('panel'); if (p.hidden) document.getElementById('paneltoggle').click(); }"); pg.wait_for_timeout(300)
                     pr = pg.evaluate("() => { const p = document.getElementById('panel').getBoundingClientRect(), s = document.getElementById('addrbar').getBoundingClientRect(), t = document.querySelector('header.top .box').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return [p.left, p.width, p.top, Math.max(s.bottom, t.bottom), h.width, p.bottom]; }")
                     check(f"{tag}: Settings fill the side panel under the search", abs(pr[0]) <= 1 and abs(pr[1] - pr[4]) <= 1 and pr[2] >= pr[3] - 1 and pr[5] <= h, json.dumps(pr))
@@ -221,7 +221,7 @@ def main():
                       const gs = W.D.gauges.map((G) => { v.set((G.u - .5) * W.D.wkm, W.heightUV(G.u, G.v) / 1000 * W.D.vex, (G.v - .5) * W.D.hkm).project(W.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
                       for (let k = 0; k < W.XY.length / 2; k += 7) { const u = W.XY[2 * k], vv = W.XY[2 * k + 1]; v.set((u - .5) * W.D.wkm, W.heightUV(u, vv) / 1000 * W.D.vex, (vv - .5) * W.D.hkm).project(W.camera);
                         const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
-                        if (v.z < 1 && x > r.left + 40 && x < (cr.width ? Math.min(r.right, cr.left) : r.right) - 40 && y > r.top + 40 && y < r.bottom - 40 && gs.every((g) => Math.hypot(g[0] - x, g[1] - y) > 40)) { const at = document.elementFromPoint(x, y); if (at === c) return [x, y]; } } return null; }""")
+                        if (v.z < 1 && x > r.left + 40 && x < (cr.width && cr.left > r.left ? Math.min(r.right, cr.left) : r.right) - 40 && y > r.top + 40 && y < r.bottom - 40 && gs.every((g) => Math.hypot(g[0] - x, g[1] - y) > 40)) { const at = document.elementFromPoint(x, y); if (at === c) return [x, y]; } } return null; }""")
                     if sp:
                         pg.mouse.move(sp[0] - 25, sp[1] - 25); pg.wait_for_timeout(150); pg.mouse.move(sp[0], sp[1], steps=4); pg.wait_for_timeout(400)
                         tip = pg.evaluate("() => { const t = document.getElementById('shtip'); return t && !t.hidden ? t.textContent : ''; }")

@@ -511,7 +511,6 @@
   // ---------- 6. the land that drains to this spot (USGS NLDI basin), with facts worked out here ----------
   const ringArea = (r) => { let a = 0; const k = Math.PI / 180, R = 6371.0088; for (let i = 0; i < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length]; a += (x2 - x1) * k * (2 + Math.sin(y1 * k) + Math.sin(y2 * k)); } return Math.abs(a * R * R / 2); };
   const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-  let basinOverlay = null;
   async function basinFacts(lon, lat, ok) {
     put("basin", "Land that drains to this spot", `<p class="small">Asking USGS for the upstream basin...</p>`);
     try {
@@ -572,17 +571,13 @@
         S.fish ? ["Fish mapped upstream", fish.size ? [...fish].join(", ") : "none mapped"] : null,
       ].filter(Boolean);
       // draw the basin on the map
-      if (!basinOverlay) { basinOverlay = { img: null, on: true, alpha: 1 }; W.OVL.push(basinOverlay); }
-      const c = document.createElement("canvas"); c.width = texW; c.height = texH; const g = c.getContext("2d");
-      g.fillStyle = "rgba(255,211,77,.10)"; g.strokeStyle = "#ffd34d"; g.lineWidth = Math.max(2, texW / 700); g.setLineDash([texW / 160, texW / 220]);
-      for (const r of rings) { g.beginPath(); r.forEach(([x, y], k) => { const [u, v] = W.lonlatToUV(x, y); g[k ? "lineTo" : "moveTo"](u * texW, v * texH); }); g.closePath(); g.fill(); g.stroke(); }
-      basinOverlay.img = c; basinOverlay.on = $("showbasin") ? $("showbasin").checked : true; W.drawTexture();
+      state.basinLine = rings.map((r) => r.flatMap(([x, y]) => W.lonlatToUV(x, y))); W.drawTexture();          // off until the visitor shows it: engine.js draws it as a dashed line
       state.basin = { type: "Feature", properties: { source: "USGS NLDI basin (whole NHDPlus catchment)", comid, areaKm2: +area.toFixed(3), retrieved: now().toISOString() }, geometry: geom };
       ok(() => put("basin", "Land that drains to this spot", `<dl class="facts">${facts.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
-        <p class="small">Dashed gold outline on the map. </p><div class="row"><label class="check"><input type="checkbox" id="showbasin" checked> Show basin</label> <button type="button" class="mini" id="dlbasin">Download basin (GeoJSON)</button></div>
+        <div class="row"><label class="check"><input type="checkbox" id="showbasin"${state.basinOn ? " checked" : ""}> Show its outline on the map (yellow dashes)</label> <button type="button" class="mini" id="dlbasin">Download basin (GeoJSON)</button></div>
         ${srcLine(`basin from ${A("https://api.water.usgs.gov/nldi/", "USGS NLDI")} (NHDPlus V2 catchment ${esc(comid)}, whole catchment), live; area worked out from its outline; elevation and slope from this page's 3DEP terrain; land cover from MRLC NLCD 2021 pixels; precipitation and temperature from PRISM 1991 to 2020 normals; streams, fish, reservoirs, gauges and burned area from this page's layers`)}`))();
       setTimeout(() => {
-        const sb = $("showbasin"); if (sb) sb.addEventListener("change", () => { basinOverlay.on = sb.checked; W.drawTexture(); });
+        const sb = $("showbasin"); if (sb) sb.addEventListener("change", () => { state.basinOn = sb.checked; W.drawTexture(); });
         const db = $("dlbasin"); if (db) db.addEventListener("click", () => saveFile(`Watershed ${D.name} basin at spot ${stamp()}.geojson`, JSON.stringify({ type: "FeatureCollection", features: [state.basin] }), "application/geo+json"));
       }, 0);
     } catch (e) { ok(() => put("basin", "Land that drains to this spot", `<p class="small">USGS could not work out the basin right now (${esc(e.message)}).</p>`))(); }
@@ -670,7 +665,7 @@
     if (A_.length) { const n = A_[A_.length - 1]; parts.push(`NOAA's model has ${esc(W.UN.q(n.flow))} here at ${esc(at(n.validTime))}` + (W.state.mult === 1 && W.state.Q[i] > 0 ? ` (this page: ${esc(W.UN.q(W.state.Q[i]))})` : "") + "."); }
     if (S_.length) { const p = peak(S_); parts.push(`Next 18 hours: highest ${esc(W.UN.q(p.flow))} at ${esc(at(p.validTime))}.`); }
     if (M_.length) { const p = peak(M_); parts.push(`Next 10 days: highest ${esc(W.UN.q(p.flow))} on ${esc(at(p.validTime))}.`); }
-    box.innerHTML = parts.length ? `<b>NOAA forecast for this reach:</b> ${parts.join(" ")} <span>(${A(`https://water.noaa.gov/about/nwm`, "National Water Model")}, NHDPlus reach ${esc(c)}, live; a national model, not a gauge reading)</span>` : "";
+    box.innerHTML = parts.length ? `<b>NOAA forecast for this reach:</b> ${parts.join(" ")} <span>(${A(`https://water.noaa.gov/about/nwm`, "National Water Model")}, <span class="sciw">NHDPlus reach ${esc(c)}, </span>live; a national model, not a gauge reading)</span>` : "";
   }
   // ---------- 6e. stream segment ID on the card (USGS NLDI, looked up live so the page stays small) ----------
   const COMID = {};
@@ -711,7 +706,7 @@
 
   // ---------- 7. share link and printable summary ----------
   W.HOOKS.drop.push((u, v, lon, lat) => {
-    try { history.replaceState(null, "", `#at=${lat.toFixed(5)},${lon.toFixed(5)}`); } catch (e) { /* file:// may refuse */ }
+    if (!(state.leaf && state.leaf.trip)) try { history.replaceState(null, "", `#at=${lat.toFixed(5)},${lon.toFixed(5)}`); } catch (e) { /* file:// may refuse */ }
     $("sharerow").hidden = false;
   });
   $("copylink").addEventListener("click", async () => {
@@ -723,7 +718,7 @@
     const L = state.leaf; const img = W.snap();
     const card = $("cardwrap").hidden ? "" : $("card").innerHTML;
     $("printout").innerHTML = `<h1>${esc(D.name)} watershed: where water from this spot goes</h1>
-      <p>${esc($("spot").textContent)}</p><p>${esc($("leafstatus").textContent)}</p>
+      <p>${esc($("spot").textContent)}${card ? "" : " " + esc(W.groundText())}</p><p>${esc($("leafstatus").textContent)}</p>
       <img src="${img}" alt="3D map with the leaf path">
       ${card ? `<section>${card}</section>` : ""}
       <section>${$("spotmore").innerHTML}</section>
@@ -731,8 +726,35 @@
     window.print();
   });
   // open with a leaf at #at=lat,lon
-  const m = location.hash.match(/at=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (m) setTimeout(() => { const uv = W.lonlatToUV(+m[2], +m[1]); if (uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1) { W.flyTo(uv); W.dropLeaf(uv[0], uv[1], "Shared spot"); } }, 1500);
+  const m = location.hash.match(/(?:^#|&)at=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  // 2.10.0: &q= carries the address or town: with #at= it names the spot, on its own it is searched for here (the "no match" link
+  // from a smaller map, and the start page). It is only ever shown as text.
+  const hq = (() => { const x = location.hash.match(/(?:^#|&)q=([^&]*)/); try { return x ? decodeURIComponent(x[1]).trim().slice(0, 120) : ""; } catch (e) { return ""; } })();
+  // 2.10.0 "See the whole trip": a smaller map's link to the Rogue map carries the spot, the flow choice and slider, and where the water
+  // enters a stream both maps have; from= names the map to go back to (only a key of SHEDS_NAV is used). Read once, before any drop.
+  const hp = new URLSearchParams(location.hash.slice(1)), pts = (t) => (t || "").split("_").map((p) => p.split(",").map(Number)).filter((p) => p.length === 2 && p.every(isFinite));
+  const flowNow = () => `&flow=${state.past ? state.past.iso : state.mode}` + (+W.MULT.value ? `&mult=${+W.MULT.value}` : "");
+  if (hp.get("flow")) {
+    const f = hp.get("flow"), x = Number(hp.get("mult") || 0);
+    if (f === "live" || /^([1-9]|1[0-2])$/.test(f)) { if (f !== "live") { W.FLOW.value = f; W.FLOW.dispatchEvent(new Event("change")); } }
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(f)) { W.FLOW.value = "past"; $("pastbox").hidden = false; W.loadPast(f); }
+    if (x && x >= -2 && x <= 2) { W.MULT.value = x; W.MULT.dispatchEvent(new Event("input")); }
+  }
+  const from = D.key === "rogue" ? (window.SHEDS_NAV || []).find((n) => n.key === hp.get("from") && n.key !== "rogue") : null;
+  const trip = (() => {
+    if (!from || !m) return null; const uv = (p) => W.lonlatToUV(p[1], p[0]), on = pts(hp.get("on"))[0], via = pts(hp.get("via")), rs = Number(hp.get("rs")), km = Number(hp.get("km")), sec = Number(hp.get("sec")), tot = Number(hp.get("tot")), lo = Number(hp.get("lo")), hi = Number(hp.get("hi"));
+    return on && via.length && Number.isInteger(rs) && km >= 0 && sec >= 0 ? { rs, on: uv(on), via: [...via, on].map(uv), km, sec, tot, lo, hi, flow: `${hp.get("flow")} ${Math.pow(2, Number(hp.get("mult") || 0))}`, name: from.name } : null;
+  })();
+  // the link to the Rogue map for the leaf on this map, or "" where there is none; the way to the shared stream in at most 16 points
+  W.tripLink = () => {
+    const t = W.ROGUE && W.rogueTrip(), L = state.leaf; if (!t) return ""; const ll = (p) => { const q = W.uvToLonLat(p[0], p[1]); return `${q[1].toFixed(5)},${q[0].toFixed(5)}`; };
+    const n = Math.min(16, t.via.length - 1), via = Array.from({ length: n }, (_, k) => ll(t.via[Math.round(k * (t.via.length - 1) / n)]));
+    return `${W.ROGUE.href}#at=${ll([L.u0, L.v0])}${L.label ? `&q=${encodeURIComponent(L.label)}` : ""}${flowNow()}&from=${D.key}&rs=${t.rs}&on=${ll(t.on)}&km=${t.km.toFixed(3)}&sec=${Math.round(t.sec)}&tot=${Math.round(t.tot)}&lo=${Math.round(t.lo)}&hi=${Math.round(t.hi)}&via=${via.join("_")}`;
+  };
+  W.backLink = from && m ? { name: from.name, href: () => `${from.href}#at=${m[1]},${m[2]}${hq ? `&q=${encodeURIComponent(hq)}` : ""}${flowNow()}` } : null;
+  if (m) setTimeout(() => { const uv = W.lonlatToUV(+m[2], +m[1]); if (hq) $("q").value = hq;
+    if (uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1) { W.flyTo(uv); W.dropLeaf(uv[0], uv[1], hq || "Shared spot", trip); } else $("searchmsg").textContent = `${hq || "That spot"} is outside the ${D.name} watershed.`; }, 1500);
+  else if (hq) setTimeout(() => { $("q").value = hq; const f = $("searchform"); if (f.requestSubmit) f.requestSubmit(); else f.querySelector("button").click(); }, 1500);
 
   // ---------- 7b. climate trends panel ----------
   function renderClimate() {
@@ -753,7 +775,7 @@
   $("textrep").addEventListener("click", () => {
     const L = state.leaf; if (!L) return;
     const legs = []; let last = null, dist = 0, t = W.ovSec(L);
-    legs.push(`Start: ${$("spot").textContent}`);
+    legs.push(`Start: ${$("spot").textContent} ${W.groundText()}`);
     if (L.ovKm > 0.05) legs.push(`Runs downhill ${W.UN.km(L.ovKm)} over land to the nearest mapped stream (about ${W.fmtT(t)}).`);
     for (let n = 0; n < L.path.length; n++) {
       const i = L.path[n]; const nm = D.names[S.n[i]] || "an unnamed stream"; const f0 = n === 0 ? L.startF : 0;
@@ -762,7 +784,7 @@
       const label = lake ? `through ${lake} (time behind the dam not counted)` : nm;
       if (label !== last) { legs.push(`${label}: from ${W.UN.km(dist - len)} along the path, about ${W.fmtT(t)} after the drop, flowing ${W.UN.q(state.Q[i])}.`); last = label; }
     }
-    const tr = W.travel(L.start, L.startF); tr.ms.forEach((x) => legs.push(`Reaches ${x.label} in about ${W.fmtT(x.t + W.ovSec(L))} (80% range ${W.fmtT(Math.min(x.tl + W.ovSec(L) / 2, x.t + W.ovSec(L)))} to ${W.fmtT(Math.max(x.th + W.ovSec(L) * 2, x.t + W.ovSec(L)))}).`));
+    const tr = W.travel(L.start, L.startF); tr.ms.forEach((x) => legs.push(`Reaches ${x.label} in about ${W.fmtT(x.t + W.ovSec(L))} (range ${W.fmtT(Math.min(x.tl + W.ovSec(L) / 2, x.t + W.ovSec(L)))} to ${W.fmtT(Math.max(x.th + W.ovSec(L) * 2, x.t + W.ovSec(L)))}).`));
     $("textout").innerHTML = `<h2>Where water from this spot goes</h2><ol>${legs.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` +
       ($("spotmore").textContent.trim() ? `<h2>About this spot</h2>${$("spotmore").innerHTML}` : "") + `<p class="small">Estimates from the ${esc(D.name)} watershed page, version ${esc(VERSION)}, ${esc(when(now()))}. Sources are named with each item.</p>`;
     $("textdlg").showModal();
@@ -770,7 +792,7 @@
   $("textclose").addEventListener("click", () => $("textdlg").close());
 
   // ---------- 7d. report a correction ----------
-  const CORRECTIONS_EMAIL = "watershed@benthebuilderinc.com";       // 2.9.0: alias forwarding to ben@ (Ben, 12 12 26); empty = copy for pasting
+  const CORRECTIONS_EMAIL = "watershed@benthebuilderinc.com";       // 2.9.0: the contact address; empty = copy for pasting
   $("fixopen").addEventListener("click", () => { $("fixmsg").textContent = ""; $("fixdlg").showModal(); });
   $("fixclose").addEventListener("click", () => $("fixdlg").close());
   $("fixsend").addEventListener("click", async () => {
@@ -804,25 +826,33 @@
     const st = (s) => /\d{5}(-\d{4})?\s*$/.test(q) ? q.replace(/,?\s*(\d{5}(-\d{4})?)\s*$/, `, ${s} $1`) : `${q}, ${s}`;
     return south ? [st("OR"), st("CA"), q] : [st("OR"), q]; };
   const geoPick = (ms) => (ms || []).find((m) => { const uv = W.lonlatToUV(m.coordinates.x, m.coordinates.y); return uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1; }) || null;
-  W.geo = { geoQs, geoPick };
+  // 2.10.0: an address outside this page: offer it on the Rogue River map, at the spot the geocoder found (window.SHEDS_NAV has that map's box)
+  const inRogue = (m) => { const b = W.ROGUE && W.ROGUE.box, c = m.coordinates; return !!b && c.x >= b[0] && c.x <= b[2] && c.y >= b[1] && c.y <= b[3]; };
+  function outside(m) {
+    const off = `${m.matchedAddress} is outside the ${D.name} watershed.`;
+    if (!W.ROGUE) { $("searchmsg").textContent = `${off} These maps cover the Rogue River basin only.`; return; }
+    if (!inRogue(m)) { $("searchmsg").textContent = `${off} It is not on the Rogue River map either; these maps cover the Rogue River basin only.`; return; }
+    W.offerRogue(off, `at=${m.coordinates.y.toFixed(5)},${m.coordinates.x.toFixed(5)}&q=${encodeURIComponent(m.matchedAddress)}`, "Open this spot on the Rogue River map");
+  }
+  W.geo = { geoQs, geoPick, outside };
   $("searchform").addEventListener("submit", () => {
     const q = $("q").value.trim(); if (!/\d/.test(q) || q.length < 6) return;
     setTimeout(async () => {
       if (!/^No match/.test($("searchmsg").textContent)) return;
       $("searchmsg").textContent = "Not in Oregon address data. Asking the US Census geocoder...";
       let first = null, m = null;
-      try { for (const x of geoQs(q, D.bbox[1] < 42)) { const ms = ((await census(x)).result || {}).addressMatches || []; first = first || ms[0]; m = geoPick(ms); if (m) break; } }
+      try { for (const x of geoQs(q, D.bbox[1] < 42)) { const ms = ((await census(x)).result || {}).addressMatches || []; first = (first && inRogue(first) ? first : ms.find(inRogue)) || first || ms[0]; m = geoPick(ms); if (m) break; } }
       catch (e) { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; return; }
-      if (!m && first) { $("searchmsg").textContent = `${first.matchedAddress} is outside the ${D.name} watershed. Try another watershed page.`; return; }
-      if (!m) { $("searchmsg").textContent = "No match in Jackson County data or the US Census geocoder. Try adding the town, or tap the map."; return; }
+      if (!m && first) { outside(first); return; }
+      if (!m) { W.offerRogue("No match in Oregon address data or the US Census geocoder. Try adding the town, or tap the map.", "q=" + encodeURIComponent(q.slice(0, 120)), "Search on the Rogue River map"); return; }
       const uv = W.lonlatToUV(m.coordinates.x, m.coordinates.y);
-      if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1 || !W.insideBoundary(uv[0], uv[1])) { $("searchmsg").textContent = `${m.matchedAddress} is outside the ${D.name} watershed. Try another watershed page.`; return; }
+      if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1 || !W.insideBoundary(uv[0], uv[1])) { outside(m); return; }
       $("searchmsg").textContent = `Found by the US Census geocoder: ${m.matchedAddress}. Check that this is the address you meant.`;
       W.flyTo(uv); W.dropLeaf(uv[0], uv[1], m.matchedAddress);
     }, 50);
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.9.0, 12 28 26";
+  const VERSION = "2.10.0, 12 30 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();

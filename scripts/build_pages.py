@@ -1,9 +1,9 @@
 """Inline engine + three.js + one watershed's data into a self-contained HTML page per watershed.
 Run after build_data.py:  python build_pages.py"""
-import json, re, urllib.parse
-from common import ROOT, DATA
+import json, math, re, urllib.parse
+from common import ROOT, DATA, BUILD
 
-SRC, BUILD = ROOT / "src", ROOT / "build"
+SRC = ROOT / "src"
 DATE = "11 29 26"
 PAGES = {
     "ashland": ("Ashland Creek", "Below Reeder Reservoir, Ashland Creek has no gauge of its own; flow there is scaled from the Bear Creek gauge just downstream. A leaf stops at Reeder Reservoir."),
@@ -18,7 +18,7 @@ PAGES = {
 SHORT = {"ashland": "Ashland", "wagner": "Wagner", "bear": "Bear", "rogue": "Rogue", "applegate": "Applegate", "illinois": "Illinois", "littlebutte": "Little Butte", "evans": "Evans"}
 NEW_1130 = {"Applegate River", "Illinois River", "Little Butte Creek", "Evans Creek"}     # pages first made 11 30 26
 fname = lambda name: f"Watershed {name} {'11 30 26' if name in NEW_1130 else DATE}.html"
-VERSION = "2.9.0, 12 28 26"           # also in src/extras.js, make_archive.py and CITATION.cff
+VERSION = "2.10.0, 12 30 26"           # also in src/extras.js, make_archive.py and CITATION.cff
 METHODS_NAME = "Watershed methods 11 30 26.html"
 GUIDES_NAME, GUIDES_ES_NAME = "Watershed guides 11 30 26.html", "Watershed guides Spanish 11 30 26.html"
 REF_NAME = "Watershed reference 12 1 26.html"     # build_reference.py
@@ -46,6 +46,36 @@ def short_numbers(js):
     same number, so nothing is rounded. Text in quotes is left alone. Saves about 57 KB on the Rogue page."""
     return re.sub(r'"(?:[^"\\]|\\.)*"|(?<![\d.])0(?=\.\d)', lambda m: m[0] if m[0][0] == '"' else "", js)
 
+# 2.10.0: the example in each page's search box: a public building in that page's own address data (tests/test_six_fixes_browser.py
+# drops a leaf from each), or a place its search finds. Never a home. City halls: Ashland; Cave Junction (city website); Eagle Point
+# (Oregon Blue Book, 17 Buchanan Ave). Applegate: Ruch Library (Applegater, 2019). No public address checked for Wagner and Evans Creek.
+EXAMPLES = {"rogue": "20 E Main St", "bear": "20 E Main St", "ashland": "20 E Main St", "applegate": "7919 Highway 238", "illinois": "222 W Lister St",
+            "littlebutte": "17 S Buchanan Ave", "wagner": "Wagner Creek", "evans": "Wimer"}
+
+def example(key):
+    e = EXAMPLES[key]; return f"Your address, e.g. {e}" if e[0].isdigit() else f"Address or place, e.g. {e}"
+
+def interstates(dj):
+    """{index in dj["roads"]: "I-5"} for the freeway lines that are an interstate in the Census road file (data/roads.geojson, RTTYP "I"):
+    every point of the line lies within 60 m of it. Other freeways (the OR 62 expressway) get no name."""
+    x0, y0, x1, y1 = dj["bbox"]; kx, ky = dj["wkm"], dj["hkm"]; km = lambda lon, lat: ((lon - x0) / (x1 - x0) * kx, (y1 - lat) / (y1 - y0) * ky)
+    segs = {}
+    for f in json.loads((DATA / "roads.geojson").read_text(encoding="utf-8"))["features"]:
+        if f["properties"]["RTTYP"] != "I": continue
+        g = f["geometry"]; nm = "I-" + (f["properties"]["NAME"] or "").replace("I-", "").strip()
+        for ln in ([g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]):
+            q = [km(*c[:2]) for c in ln]; segs.setdefault(nm, []).extend(zip(q, q[1:]))
+    def far(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]; n = dx * dx + dy * dy; t = 0 if n == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n)); return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
+    out = {}
+    for k, r in enumerate(dj["roads"]):
+        if r["c"] != 2: continue
+        l = r["l"]; pts = [(l[i] * kx, l[i + 1] * ky) for i in range(0, len(l), 2)]; pts = pts[:: max(1, len(pts) // 12)]
+        for nm, sg in segs.items():
+            if all(min(far(p, a, b) for a, b in sg) < 0.06 for p in pts): out[str(k)] = nm; break
+    return out
+
+
 def main():
     three = (DATA / "vendor" / "three.min.js").read_text(encoding="utf-8")
     orbit = slim((DATA / "vendor" / "OrbitControls.js").read_text(encoding="utf-8"))
@@ -62,10 +92,18 @@ def main():
             print(f"wrote {out}")
     tpl = (SRC / "template.html").read_text(encoding="utf-8")
     nav = [{"key": k, "name": v[0], "short": SHORT[k], "href": urllib.parse.quote(fname(v[0]))} for k, v in PAGES.items()]
+    # 2.10.0: the Rogue map's box, so a smaller page knows whether an address it can't place is worth a link there
+    next(n for n in nav if n["key"] == "rogue")["box"] = [round(x, 5) for x in json.loads((BUILD / "data_rogue.json").read_text(encoding="utf-8"))["bbox"]]
+    import rogue_match          # 2.10.0: which Rogue map reach each reach of a smaller map is
+    rogue = json.loads((BUILD / "data_rogue.json").read_text(encoding="utf-8")); rgrid = rogue_match.index(rogue)
     for key, (name, limits) in PAGES.items():
-        data = (BUILD / f"data_{key}.json").read_text(encoding="utf-8")
-        built = json.loads(data)["built"]
-        html = (tpl.replace("{{NAME}}", name).replace("{{LIMITS}}", limits).replace("{{BUILT}}", built)
+        data = (BUILD / f"data_{key}.json").read_text(encoding="utf-8").rstrip()
+        dj = json.loads(data); built = dj["built"]
+        if key != "rogue":
+            rr = rogue_match.match(dj, rogue, rgrid); assert data.endswith("}"); data = data[:-1] + ',"rr":' + json.dumps(rr, separators=(",", ":")) + "}"
+        hw = interstates(dj)          # 2.10.0 round 4: {road line: "I-5"}, so the freeway can be named wherever it is in view
+        if hw: data = data[:-1] + ',"hwn":' + json.dumps(hw, separators=(",", ":")) + "}"
+        html = (tpl.replace("{{NAME}}", name).replace("{{LIMITS}}", limits).replace("{{EXAMPLE}}", example(key)).replace("{{BUILT}}", built)
                    .replace("{{NAV}}", json.dumps(nav)).replace("{{METHODS}}", urllib.parse.quote(mname))
                    .replace("{{GUIDES}}", urllib.parse.quote(GUIDES_NAME)).replace("{{GUIDES_ES}}", urllib.parse.quote(GUIDES_ES_NAME))
                    .replace("{{REFERENCE}}", urllib.parse.quote(REF_NAME)))
@@ -77,6 +115,7 @@ def main():
         out.write_text(html, encoding="utf-8")
         print(f"wrote {out.name} {out.stat().st_size/1e6:.2f} MB")
     write_side_files(methods)
+    home_data()
     copy_buildings()
     reports_pages()
     import build_reference             # the shared reference page (v2.1)
@@ -99,6 +138,25 @@ def methods_accuracy(methods):
     m = min(hits, key=lambda m: m.start("n"))            # the newest history entry that states it
     what = next((h.group("what") for h in hits if "what" in h.groupdict() and h.group("what")), "")
     return {"n": int(m.group("n").replace(",", "")), "medErr": int(m.group("e")), "within2": float(m.group("w")), "ver": m.group("v"), "what": what}
+
+def home_data():
+    """2.10.0: home.json for the start page (build_site.py): each map's box, area and red line, and the maps' own town labels, so
+    one address box can open the smallest watershed map that holds a spot. The line is the page's own (u, v in steps of 0.00001,
+    delta-coded: the first pair, then differences) and the start page tests it exactly as engine.js insideBoundary does."""
+    maps, towns = [], {}
+    for key in PAGES:
+        d = json.loads((BUILD / f"data_{key}.json").read_text(encoding="utf-8")); b = d["bbox"]; rings = []
+        for r in d["boundary"]:
+            q = [round(x * 1e5) for x in r]; assert max(abs(a / 1e5 - x) for a, x in zip(q, r)) < 1e-9, f"{key}: boundary finer than 0.00001"
+            rings.append(q[:2] + [q[i] - q[i - 2] for i in range(2, len(q))])
+        maps.append({"key": key, "name": d["name"], "box": b, "km2": d["areaKm2"], "line": rings})
+        for l in d["labels"]:
+            if l["k"] != "t": continue
+            at = [round(b[0] + l["u"] * (b[2] - b[0]), 5), round(b[3] - l["v"] * (b[3] - b[1]), 5)]
+            if l["t"] not in towns or d["areaKm2"] < towns[l["t"]][0]: towns[l["t"]] = (d["areaKm2"], at)          # the smallest map places it finest
+    maps.sort(key=lambda m: m["km2"])
+    (ROOT / "home.json").write_text(json.dumps({"maps": maps, "towns": {k: towns[k][1] for k in sorted(towns)}}, separators=(",", ":")), encoding="utf-8")
+    print(f"wrote home.json {(ROOT / 'home.json').stat().st_size/1e3:.1f} KB: {len(maps)} maps, {len(towns)} towns")
 
 def write_side_files(methods):
     for name in SIDE_FILES:

@@ -28,24 +28,24 @@ const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 const esc = W.esc;
 let EP = "";
 const TX = {
-en: { fly: "Fly along the route", flyT: "Flythrough", link: "Copy flythrough link", pause: "Pause", play: "Play", replay: "Replay", exit: "Exit",
+en: { fly: "Fly along the route", flyT: "Flythrough", link: "Copy link", pause: "Pause", play: "Play", replay: "Replay", exit: "Exit",
 voice: "Voice", other: "Español", rec: "Save video", recStop: "Stop and save", speed: "Speed", scrub: "Position along the route",
 start: "Your leaf starts here", reach: (n) => `Runs downhill to ${n}`, join: (n) => `Joins ${n}`, lake: (n) => `Into ${n}`, lakeSub: "Time in the lake is not counted; water leaves through the dam.",
 gauge: (n) => `USGS gauge: ${n}`, town: (n) => `Passing ${n}`, road: (n) => `Under ${n}`, dam: (n) => `Past ${n} (dam or diversion)`,
 endIn: (n) => `Reaches ${n}`, endOut: (n) => `Leaves this map toward ${n}`, more: (d, t, n) => `About ${d} and ${t} more to ${n}.`,
 flowNow: "Flow now", flowTyp: "Typical flow", flowDay: "Flow that day", measured: "measured", soFar: "river time so far", dist: "from your spot",
-next: (n, d) => `Next: ${n} in ${d}`, downhill: "Running downhill", stream: "stream", copied: "Link copied. It opens this page, drops the leaf and starts the flythrough.",
+next: (n) => `Next: ${n}`, goesOn: (n) => `The water goes on to ${n}.`, downhill: "Running downhill", stream: "stream", copied: "Link copied. It opens this page, drops the leaf and starts the flythrough.",
 copyThis: "Copy this link:", noLeaf: "Drop a leaf first.", outside: "The shared spot is outside this watershed.", shared: "Shared spot",
-est: "Estimates; times often within a factor of two.", recNote: "Recording the flythrough. It saves when the leaf arrives, or press Stop and save.", saved: (f) => `Saved ${f}.`, noRec: "This browser cannot record video." },
-es: { fly: "Volar sobre la ruta", flyT: "Vuelo", link: "Copiar enlace del vuelo", pause: "Pausa", play: "Seguir", replay: "Repetir", exit: "Salir",
+est: "Estimates; we found no timed trip on these rivers to check them against.", recNote: "Recording the flythrough. It saves when the leaf arrives, or press Stop and save.", saved: (f) => `Saved ${f}.`, noRec: "This browser cannot record video." },
+es: { fly: "Volar sobre la ruta", flyT: "Vuelo", link: "Copiar enlace", pause: "Pausa", play: "Seguir", replay: "Repetir", exit: "Salir",
 voice: "Voz", other: "English", rec: "Guardar video", recStop: "Parar y guardar", speed: "Velocidad", scrub: "Posición en la ruta",
 start: "Tu hoja empieza aquí", reach: (n) => `Baja por la ladera hasta ${n}`, join: (n) => `Se une a ${n}`, lake: (n) => `Entra en ${n}`, lakeSub: "No se cuenta el tiempo en el lago; el agua sale por la presa.",
 gauge: (n) => `Estación de aforo USGS: ${n}`, town: (n) => `Pasa por ${n}`, road: (n) => `Pasa bajo ${n}`, dam: (n) => `Pasa ${n} (presa o desviación)`,
 endIn: (n) => `Llega a ${n}`, endOut: (n) => `Sale de este mapa hacia ${n}`, more: (d, t, n) => `Faltan unos ${d} y ${t} hasta ${n}.`,
 flowNow: "Caudal ahora", flowTyp: "Caudal típico", flowDay: "Caudal ese día", measured: "medido", soFar: "tiempo en el río", dist: "desde tu punto",
-next: (n, d) => `Siguiente: ${n} en ${d}`, downhill: "Bajando por la ladera", stream: "arroyo", copied: "Enlace copiado. Abre esta página, suelta la hoja y empieza el vuelo.",
+next: (n) => `Siguiente: ${n}`, goesOn: (n) => `El agua sigue hasta ${n}.`, downhill: "Bajando por la ladera", stream: "arroyo", copied: "Enlace copiado. Abre esta página, suelta la hoja y empieza el vuelo.",
 copyThis: "Copia este enlace:", noLeaf: "Primero suelta una hoja.", outside: "El punto compartido está fuera de esta cuenca.", shared: "Punto compartido",
-est: "Estimaciones; los tiempos suelen acertar dentro de un factor de dos.", recNote: "Grabando el vuelo. Se guarda cuando llega la hoja, o pulsa Parar y guardar.", saved: (f) => `Guardado ${f}.`, noRec: "Este navegador no puede grabar video." },
+est: "Son estimaciones: no encontramos mediciones de cuánto tarda el agua en recorrer estos ríos.", recNote: "Grabando el vuelo. Se guarda cuando llega la hoja, o pulsa Parar y guardar.", saved: (f) => `Guardado ${f}.`, noRec: "Este navegador no puede grabar video." },
 };
 let lang = "en";
 try { const s = localStorage.getItem("wsLang"); lang = s === "es" || s === "en" ? s : /^es/i.test(document.documentElement.lang || "") || /^es/i.test(navigator.language || "") ? "es" : "en"; } catch (e) { /* storage blocked */ }
@@ -85,7 +85,7 @@ X[n] = a.x + (b.x - a.x) * f; Z[n] = a.z + (b.z - a.z) * f; Y[n] = groundY(X[n],
 TT[n] = a.t + (b.t - a.t) * f; DK[n] = a.d + (b.d - a.d) * f; SG[n] = f < 0.5 ? a.seg : b.seg;
 if (n && TT[n] < TT[n - 1]) TT[n] = TT[n - 1];
 }
-const R = { Lg, N, X, Z, Y, T: TT, DK, SG, marks: [], raw: null, end: null };
+const R = { dk0: raw[nOv] ? raw[nOv].d : 0, Lg, N, X, Z, Y, T: TT, DK, SG, marks: [], raw: null, end: null };
 const marks = []; const add = (gm, kind, name, p, extra) => marks.push(Object.assign({ g: clamp(gm, 0, Lg), kind, name, p }, extra || {}));
 add(0, "start", L.label || "", 9);
 if (nOv > 1 && L.ovKm > 0.05) add(raw[nOv].g, "reach", raw[nOv].name || "", 5);
@@ -132,6 +132,7 @@ R.end = { km: outSegs.reduce((s, i) => s + S.len[i], 0), t: tEnd - TT[N - 1], to
 add(Lg, "endOut", D.milestones[0] ? D.milestones[0].label : "", 10);
 }
 marks.sort((a, b) => a.g - b.g);
+{ const seen = new Set(); for (let k = 0; k < marks.length; k++) { const m = marks[k]; if (m.kind !== "road") continue; if (seen.has(m.name)) marks.splice(k--, 1); else seen.add(m.name); } }          // a highway that winds over the river is named once, at its first crossing
 const gap0 = Math.max(0.25, Math.min(Lg * 0.012, D0 * 0.25)); const out = [];
 for (const m of marks) {
 const same = out.find((o) => o.kind === m.kind && o.name === m.name && m.g - o.g < Math.max(2, gap0 * 3));
@@ -229,7 +230,11 @@ css.textContent = `
 #flybar .row { margin-block-start: .3rem; } #flybar input[type=range] { flex: 1 1 12rem; min-inline-size: 8rem; inline-size: auto; }
 #flyhud { margin: 0; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 body.flying header.top, body.flying #panel { display: none !important; }
-@media (max-width: 40em) { #flycap b { font-size: 1rem; } #flybar { inset-inline: .3rem; padding: .45rem .5rem; } #flybar button, #flybar select { padding-inline: .5rem; } }`;
+@media (max-width: 40em) { #flycap b { font-size: 1rem; } #flybar { inset-inline: .3rem; padding: .45rem .5rem; } #flybar button, #flybar select { padding-inline: .5rem; } }
+.golink { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: #bfe3ff; }
+/* 2.10.0: on a touch phone the flight bar is two lines of buttons at most and the chart is low, so most of the screen stays the map */
+@media (max-width: 40em), (max-height: 30em) { #flyhud { font-size: .8rem; line-height: 1.25; } #flybar .row { flex-wrap: nowrap; gap: .3rem; } #flybar .row + .row { gap: .2rem; } #flybar .row + .row button { flex: 1 1 auto; min-inline-size: 0; padding-inline: .3rem; font-size: .88rem; line-height: 1.15; } #flyexit { order: -1; } #flybar input[type=range] { flex: 1 1 4rem; min-inline-size: 4rem; }
+#flymsg:empty { display: none; } #flybar p { margin-block: 0; } body.flying #strip .head { display: none; } body.flying #profile { block-size: 4rem; } }`;
 document.head.appendChild(css);
 const stage = $("stage") || document.body;
 const shield = document.createElement("div"); shield.id = "flyshield"; shield.hidden = true;
@@ -278,6 +283,12 @@ try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* no c
 if (msg) msg.textContent = ok ? T().copied : `${T().copyThis} ${url}`;
 }
 let F = null;            // the flight now: {R, g, playing, speed, blend, from, shown, ...}
+function meshY(x, z) {
+const gx = clamp(x / D.wkm + 0.5, 0, 1) * (MW - 1), gz = clamp(z / D.hkm + 0.5, 0, 1) * (MH - 1), i = Math.min(Math.floor(gx), MW - 2), j = Math.min(Math.floor(gz), MH - 2), fx = gx - i, fz = gz - j;
+const h = (a, b) => W.heightUV(a / (MW - 1), b / (MH - 1)), b = h(i, j + 1), d = h(i + 1, j);          // PlaneGeometry cuts each cell along b-d
+const y = fx + fz <= 1 ? h(i, j) * (1 - fx - fz) + d * fx + b * fz : h(i + 1, j + 1) * (fx + fz - 1) + b * (1 - fx) + d * (1 - fz);
+return y / 1000 * VEX;
+}
 function start() {
 const L = W.state.leaf; if (!L) { const s = $("sharemsg"); if (s) s.textContent = T().noLeaf; return false; }
 const R = buildRoute(); if (!R) return false;
@@ -302,7 +313,7 @@ const s = F.save, C = W.camera;
 C.position.copy(s.pos); W.controls.target.copy(s.target); C.up.set(0, 1, 0); W.controls.enabled = s.en; W.controls.update();
 W.leafSprite.visible = W.state.leaf ? !W.state.leaf.done : false;
 if (window.speechSynthesis) speechSynthesis.cancel();
-F = null; document.body.classList.remove("flying");
+F = null; W.state.flyKm = null; document.body.classList.remove("flying");
 shield.hidden = true; cap.hidden = true; bar.hidden = true;
 if (!quiet && go.focus) go.focus();
 }
@@ -343,6 +354,14 @@ const seg = R.SG[Math.round(clamp(g / R.Lg, 0, 1) * (R.N - 1))]; if (seg < 0) re
 const q = st.Q[seg]; const lbl = st.past ? t.flowDay : st.mode === "live" && st.liveOk ? t.flowNow : t.flowTyp;
 return q > 0 ? `${lbl} ${W.UN.q(q)}` : "";
 }
+function capSub(R, g, m) {
+const t = T(), names = [...new Set((m.also || []).map(title))].filter((x) => x !== title(m)), parts = [];
+if (names.length) parts.push(es(names.join(". ")) + ".");
+if (m.kind === "lake") parts.push(es(t.lakeSub));
+if (m.kind === "gauge") parts.push(es(flowAt(R, g, m)));
+if (m.kind === "endOut" && R.end) parts.push(es(t.goesOn(place(R.end.to))));
+return parts.join(" ");
+}
 function sub(R, g, m) {
 const t = T(); const parts = [flowAt(R, g, m), `${W.fmtT(lerpAt(R, R.T, g))} ${t.soFar}`, `${W.UN.km(lerpAt(R, R.DK, g))} ${t.dist}`].filter(Boolean);
 let s = parts.join(" · ");
@@ -379,18 +398,19 @@ _p.y = Math.max(_p.y, groundTop(_p.x, _p.z) + R.clear * 0.5);
 F.bank += ((reduceMotion ? 0 : c.bank) - F.bank) * Math.min(1, dt * 2.5);
 const C = W.camera; C.position.copy(_p); C.up.set(0, 1, 0); C.lookAt(_l); C.rotateZ(F.bank * k); C.updateMatrixWorld();
 W.controls.target.copy(_l);
+W.state.flyKm = Math.max(0, lerpAt(R, R.DK, F.g) - R.dk0);          // the elevation strip's dot (engine.js drawProfile)
 const lf = leafAt(R, F.g); W.leafSprite.position.copy(lf); W.leafSprite.visible = true;
 const m = activeMark(R, F.g);
 if (m !== F.shown) {
 F.shown = m;
-if (m) { cap.innerHTML = `<div><b>${esc(title(m))}</b><span>${esc(sub(R, m.g, m))}</span></div>`; speak(`${title(m)}. ${sub(R, m.g, m)}`); }
+if (m) { cap.innerHTML = `<div><b>${esc(title(m))}</b>${capSub(R, m.g, m) ? `<span>${esc(capSub(R, m.g, m))}</span>` : ""}</div>`; speak(`${title(m)}. ${sub(R, m.g, m)}`); }
 else cap.innerHTML = "";
 }
 F.hudT -= dt;
 if (F.hudT <= 0) {
-F.hudT = 0.2;
-const nx = R.marks.find((q) => q.g > F.g + 1e-6);
-const hud = $("flyhud"); if (hud) hud.textContent = `${sub(R, F.g, null)}${nx ? " · " + T().next(title(nx), W.UN.km(Math.max(lerpAt(R, R.DK, nx.g) - lerpAt(R, R.DK, F.g), 0))) : ""}`;
+F.hudT = 0.2; W.drawProfile && W.drawProfile();
+const nx = R.marks.find((q) => q.g > F.g + 1e-6 && q !== m && !(m && title(q) === title(m)));
+const hud = $("flyhud"); if (hud) hud.textContent = `${sub(R, F.g, null)}${nx ? " · " + T().next(title(nx)) : ""}`;
 const sc = $("flyscrub"); if (sc && document.activeElement !== sc) sc.value = String(Math.round(1000 * F.g / R.Lg));
 }
 if (rec) recFrame(m);
@@ -429,17 +449,17 @@ const w = rc.width, h = rc.height; rx.drawImage(W.renderer.domElement, 0, 0, w, 
 const fs = Math.max(14, Math.round(h / 28));
 rx.font = `600 ${fs}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`; rx.textAlign = "center"; rx.textBaseline = "top";
 if (m) {
-const a = title(m), b = sub(F.R, m.g, m);
+const a = title(m), b = capSub(F.R, m.g, m);
 rx.font = `600 ${fs}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`; const wa = rx.measureText(a).width;
 rx.font = `${Math.round(fs * 0.75)}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`; const wb = rx.measureText(b).width;
-const bw = Math.min(Math.max(wa, wb) + fs * 1.4, w - 20), bh = fs * 2.6;
+const bw = Math.min(Math.max(wa, wb) + fs * 1.4, w - 20), bh = fs * (b ? 2.6 : 1.6);
 rx.fillStyle = "rgba(8,12,17,.8)"; rx.fillRect((w - bw) / 2, fs * 0.6, bw, bh);
 rx.fillStyle = "#e8eef3"; rx.font = `600 ${fs}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`; rx.fillText(a, w / 2, fs * 0.9, w - 30);
 rx.fillStyle = "#d4dee6"; rx.font = `${Math.round(fs * 0.75)}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`; rx.fillText(b, w / 2, fs * 2.1, w - 30);
 }
 rx.textAlign = "left"; rx.textBaseline = "bottom"; rx.font = `${Math.round(fs * 0.6)}px Aptos, Calibri, "Segoe UI", Arial, sans-serif`;
 rx.fillStyle = "rgba(0,0,0,.55)"; rx.fillRect(0, h - fs * 1.1, w, fs * 1.1);
-rx.fillStyle = "#e8eef3"; rx.fillText(`${D.name} watershed · ${W.fmtT(lerpAt(F.R, F.R.T, F.g))} ${T().soFar} · ${T().est} · Ben The Builder Inc`, fs * 0.5, h - fs * 0.25, w - fs);
+rx.fillStyle = "#e8eef3"; rx.fillText(`${D.name} watershed · ${W.fmtT(lerpAt(F.R, F.R.T, F.g))} ${T().soFar} · ${W.UN.km(lerpAt(F.R, F.R.DK, F.g))} ${T().dist} · ${T().est} · Ben The Builder Inc`, fs * 0.5, h - fs * 0.25, w - fs);
 }
 function boot(tries) {
 if (!parseLink(location.hash)) return;
@@ -451,6 +471,7 @@ window.addEventListener("hashchange", () => { if (parseLink(location.hash)) boot
 const TX2 = {
 en: {
 explore: "Explore", exploreT: "Explore the watershed", close: "Close", langB: "Español", offNote: "Each of these is off until you use it.",
+ds: { "xd-tours": "Guided tours with questions.", "xd-race": "Race 2 to 4 leaves down the river.", "xd-wi": "Change the weather or a dam.", "xd-days": "Replay the flows of a past day.", "xd-plume": "Follow a dissolved spill downstream.", "xd-gauges": "The last 7 days at a USGS gauge.", "xd-tilt": "Turn your phone to look around.", "xd-rep": "Tell us what you saw." },
 rep: "Report a creek", repI: "Seen a creek flowing, in pools or dry? Send what you saw, with a photo if you like. A person checks every report before it shows on the map; no name, email or exact spot is kept.", repGo: "Open the report form",
 race: "Leaf race", raceIntro: (n) => `Drop 2 to 4 leaves in different places. Which one leaves the map at ${n} first?`,
 raceAdd: "Pick spots", raceAdding: (k) => `Tap the map or search an address for leaf ${k} (up to 4).`, raceGo: "Start the race", raceAgain: "Race again", raceClear: "Clear",
@@ -483,11 +504,12 @@ tiltNo: "No tilt sensor found on this device.", tiltDenied: "Motion access was n
 tours: "Classroom tours", toursIntro: "Guided tours that move the map, drop leaves and ask questions.", tourOf: (a, b) => `Step ${a} of ${b}`,
 next: "Next", back: "Back", finish: "Finish", exitT: "Exit tour", right: "Right.", wrong: "Not quite.", flyBtn: "Fly along with the leaf",
 addrT: "Your spot", shed: "Watershed", runsTo: "Rain here runs to", downhill: (d) => `after ${d} downhill`, toSeaL: "To the sea", nearG: "Nearest stream gauge",
-fema: "FEMA flood map for this spot", addrNote: "Estimates at today's flows; times are often within a factor of two.", unnamed: "an unnamed stream", likely: (a, b) => `likely ${a} to ${b}`,
+fema: "FEMA flood map for this spot", addrNote: "Estimates at today's flows; we found no timed trip on these rivers to check them against.", unnamed: "an unnamed stream", likely: (a, b) => `likely ${a} to ${b}`,
 away: (d) => `${d} away`,
 },
 es: {
 explore: "Explorar", exploreT: "Explora la cuenca", close: "Cerrar", langB: "English", offNote: "Nada de esto se activa hasta que lo uses.",
+ds: { "xd-tours": "Recorridos guiados con preguntas.", "xd-race": "Compite con 2 a 4 hojas río abajo.", "xd-wi": "Cambia el tiempo o una presa.", "xd-days": "Repite los caudales de un día pasado.", "xd-plume": "Sigue un derrame disuelto río abajo.", "xd-gauges": "Los últimos 7 días en una estación del USGS.", "xd-tilt": "Gira el teléfono para mirar alrededor.", "xd-rep": "Cuéntanos lo que viste." },
 rep: "Reportar un arroyo", repI: "¿Viste un arroyo con agua corriente, en pozas o seco? Envía lo que viste, con una foto si quieres. Una persona revisa cada reporte antes de mostrarlo en el mapa; no se guarda nombre, correo ni el lugar exacto.", repGo: "Abrir el formulario",
 race: "Carrera de hojas", raceIntro: (n) => `Suelta de 2 a 4 hojas en lugares distintos. ¿Cuál sale primero del mapa en ${n}?`,
 raceAdd: "Elegir puntos", raceAdding: (k) => `Toca el mapa o busca una dirección para la hoja ${k} (hasta 4).`, raceGo: "Empezar la carrera", raceAgain: "Otra carrera", raceClear: "Borrar",
@@ -520,7 +542,7 @@ tiltNo: "Este aparato no tiene sensor de inclinación.", tiltDenied: "No se perm
 tours: "Recorridos para clase", toursIntro: "Recorridos guiados que mueven el mapa, sueltan hojas y hacen preguntas.", tourOf: (a, b) => `Paso ${a} de ${b}`,
 next: "Siguiente", back: "Atrás", finish: "Terminar", exitT: "Salir del recorrido", right: "¡Correcto!", wrong: "No exactamente.", flyBtn: "Volar con la hoja",
 addrT: "Tu punto", shed: "Cuenca", runsTo: "La lluvia de aquí llega a", downhill: (d) => `tras ${d} ladera abajo`, toSeaL: "Hasta el mar", nearG: "Estación de aforo más cercana",
-fema: "Mapa de inundación de FEMA para este punto", addrNote: "Estimaciones con el caudal de hoy; los tiempos suelen acertar dentro de un factor de dos.", unnamed: "un arroyo sin nombre", likely: (a, b) => `probablemente de ${a} a ${b}`,
+fema: "Mapa de inundación de FEMA para este punto", addrNote: "Son estimaciones con el caudal de hoy: no encontramos mediciones de cuánto tarda el agua en recorrer estos ríos.", unnamed: "un arroyo sin nombre", likely: (a, b) => `probablemente de ${a} a ${b}`,
 away: (d) => `a ${d}`,
 },
 };
@@ -532,7 +554,6 @@ const mkEl = (tag, id, cls) => { const e = document.createElement(tag); if (id) 
 const css2 = document.createElement("style");
 css2.textContent = `
 #xpanel { position: absolute; inset: .6rem .6rem auto auto; inline-size: min(23rem, calc(100% - 1.2rem)); max-block-size: calc(100% - 1.2rem); overflow: auto; z-index: 4; }
-#xpanel details { border-block-start: 1px solid var(--line); padding-block: .2rem; } #xpanel summary { font-weight: 600; }
 #xpanel label { display: block; margin-block-start: .5rem; } #xpanel input[type=range] { inline-size: 100%; }
 #xpanel .sw { display: inline-block; inline-size: .9rem; block-size: .9rem; border-radius: 50%; border: 2px solid #111; vertical-align: -.1rem; margin-inline-end: .3rem; }
 #xpanel ol, #racehud ol { margin: .3rem 0; padding-inline-start: 1.3rem; } #xpanel a { color: #bfe3ff; }
@@ -566,13 +587,13 @@ const hdr = document.querySelector ? document.querySelector("header.top") : null
 if (hdr && cw && cw.parentNode === hdr) hdr.insertBefore(addrcard, cw); else stage.appendChild(addrcard);
 const openX = (open) => {
 xp.hidden = !open; xbtn.setAttribute("aria-expanded", String(open));
-if (open) { const p = $("panel"); if (p && !p.hidden) { p.hidden = true; if (ptog) ptog.setAttribute("aria-expanded", "false"); } drawX(); const c = $("xclose"); if (c && c.focus) c.focus(); }
+if (open) { const p = $("panel"), g = $("gpanel"); if (p && !p.hidden) { p.hidden = true; if (ptog) ptog.setAttribute("aria-expanded", "false"); } if (g && !g.hidden) { g.hidden = true; const gb = $("gbtn"); if (gb) gb.setAttribute("aria-expanded", "false"); } drawX(); const c = $("xclose"); if (c && c.focus) c.focus(); }
 };
 xbtn.addEventListener("click", () => openX(xp.hidden));
 if (ptog) ptog.addEventListener("click", () => { if (!xp.hidden) { xp.hidden = true; xbtn.setAttribute("aria-expanded", "false"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !F && !xp.hidden) openX(false); });
 const repHref = () => "reports/" + encodeURIComponent(`Watershed visitor reports ${D.name}${lang === "es" ? " Spanish" : ""} 12 3 26.html`);
-const det = (id, title, body) =>`<details id="${id}"${OPEN.has(id) ? " open" : ""}><summary>${esc(title)}</summary>${body}</details>`;
+const det = (id, title, body) =>`<details id="${id}"${OPEN.has(id) ? " open" : ""}><summary><span class="grow"><b>${esc(title)}</b> <span class="gds">${esc(X().ds[id])}</span></span></summary>${body}</details>`;
 const OPEN = new Set();
 function drawX() {
 xbtn.textContent = X().explore;
@@ -980,7 +1001,7 @@ const tr = W.travel(L.start, L.startF), ov = W.ovSec(L), last = tr.ms.length ? t
 let km = L.ovKm > 0.05 ? L.ovKm : 0; L.path.forEach((i, k) => { km += S.len[i] * (k === 0 ? 1 - (L.startF || 0) : 1); });
 let g = null, gd = Infinity; for (const G of D.gauges) { const d = Math.hypot((G.u - L.u0) * D.wkm, (G.v - L.v0) * D.hkm); if (d < gd) { gd = d; g = G; } }
 const [lon, lat] = W.uvToLonLat(L.u0, L.v0);
-return { stream: D.names[S.n[L.start]] || "", ovKm: L.ovKm, km, sea: last ? last.label : "", t: last ? last.t + ov : NaN, tl: last ? last.tl + ov : NaN, th: last ? last.th + ov : NaN, g, gd, lat, lon,
+return { stream: D.names[S.n[L.start]] || "", ovKm: L.ovKm, km, sea: last ? last.label : "", t: last ? last.t + ov : NaN, tl: last ? last.tl + ov * 0.5 : NaN, th: last ? last.th + ov * 2 : NaN, g, gd, lat, lon,
 fema: `https://msc.fema.gov/portal/search?AddressQuery=${lat.toFixed(5)}%2C${lon.toFixed(5)}` };
 }
 function drawAddr() {
@@ -1067,7 +1088,7 @@ const tripQ = (k) => () => {
 const L = W.state.leaf; if (!L) return null; const tr = W.travel(L.start, L.startF); const last = tr.ms[tr.ms.length - 1]; if (!last) return null;
 const tt = last.t + W.ovSec(L); const r = rot([W.fmtT(tt), W.fmtT(tt / 8), W.fmtT(tt * 8)], k);
 return { q: es_ ? `Más o menos, ¿cuánto tarda el viaje hasta ${seaLbl} con el caudal de hoy?` : `About how long does the trip to ${seaLbl} take at today's flow?`, opts: r.opts, ok: r.ok,
-why: es_ ? `El modelo dice ${W.fmtT(tt)} (estimación; suele acertar dentro de un factor de dos).` : `The model says ${W.fmtT(tt)} (an estimate, often within a factor of two).` };
+why: es_ ? `El modelo dice ${W.fmtT(tt)} (una estimación: no encontramos mediciones de cuánto tarda el agua aquí).` : `The model says ${W.fmtT(tt)} (an estimate; we found no timed trip here to check it against).` };
 };
 if (top) {
 const where = rot([seaLbl, es_ ? "el lago Klamath" : "Klamath Lake", es_ ? "el río Columbia" : "the Columbia River"], 1);
@@ -1184,7 +1205,7 @@ near: 6, budget: () => (phoneish() ? 250000 : 900000), radius: (d) => clamp(d * 
 src: (url) => fetch(url).then((r) => (r.ok ? r.json() : null)), near0: W.camera.near, minD0: W.controls.minDistance };
 try { const s = localStorage.getItem("wsBld"); if (s === "0") BL.on = false; } catch (e) { /* storage blocked */ }
 const BCOL = [[222, 205, 172], [168, 190, 214], [186, 172, 194], [156, 200, 194], [230, 212, 150], [218, 172, 176], [182, 204, 150], [186, 186, 186], [204, 198, 188]]
-.map((c) => c.map((x) => Math.pow(x / 255, 2.2)));
+.map((c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((x, k) => Math.pow((0.45 * x + 0.55 * [1, 0.985, 0.95][k] * m) * 0.8 / 255, 2.2)); });          // round 4: softer and dimmer, so the leaf's path stands out among them
 function meshH(u, v) {
 const x = clamp(u, 0, 1) * (MW - 1), y = clamp(v, 0, 1) * (MH - 1);
 const x0 = Math.min(Math.floor(x), MW - 2), y0 = Math.min(Math.floor(y), MH - 2), fx = x - x0, fy = y - y0;
@@ -1274,7 +1295,15 @@ geo.computeBoundingSphere(); geo.computeBoundingBox();
 return { B, geo, tris: t, full, thin: t < full, tri0, base, top, bytes: pos.byteLength + col.byteLength };
 }
 let BMAT = null;
-const bmat = () => BMAT || (BMAT = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+const BLEAF = { value: new THREE.Vector3(0, 0, 0) };
+const bmat = () => {
+if (BMAT) return BMAT; BMAT = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+BMAT.onBeforeCompile = (s) => {
+s.uniforms.uLeaf = BLEAF; s.vertexShader = "uniform vec3 uLeaf; varying float vFar;\n" + s.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vFar = uLeaf.z * smoothstep(0.3, 1.5, distance((modelMatrix * vec4(position, 1.0)).xz, uLeaf.xy));");
+s.fragmentShader = "varying float vFar;\n" + s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.105, 0.07), 0.6 * vFar);");
+};
+W.HOOKS.frame.push(() => { const p = W.leafSprite.position, on = !!W.state.leaf && !F; BLEAF.value.set(p.x, p.z, on ? 1 : 0); }); return BMAT;
+};
 function tileDist(ix, iy, cx, cz) {        // km from (cx, cz) (km from the NW corner) to the tile's square
 const T = BL.idx.tile_m / 1000, x0 = ix * T, z0 = iy * T;
 return Math.hypot(Math.max(x0 - cx, 0, cx - x0 - T), Math.max(z0 - cz, 0, cz - z0 - T));
@@ -1450,9 +1479,13 @@ try { Promise.resolve(BL.src(`${BL.base}index.json`)).then((idx) => { if (idx) b
 }
 const GT = {
 en: {
-play: "Play", playT: "Play: games on the real watershed", ride: "Ride along", fly: "Fly along the leaf's route", flyNeed: "Drop a leaf first: tap a stream or search an address.",
+play: "Play", playT: "Play: games on the real watershed", playS: "Games on the real watershed.", ride: "Ride along", backG: ", back to all games", how: "How to play", dataT: "Data and accuracy", soFar: "What happened so far",
+ds: { ride: "Fly down the river with your leaf.", d1: "How long until the leaf gets there?", d2: "How much water is in the river right now?", d3: "Find the spot whose water gets there first.", d4: "Swim a salmon up to its spawning creek.", d5: "Run a dam through a storm or a dry summer.", d6: "What you have found so far.", d7: "Work out where a spill started." },
+s1: (n) => `A leaf starts at the marked spot. How long until it reaches ${n}?`, s2: "How much water passes this gauge right now? Guess, then see the live reading.", s4: (n) => `Swim a salmon up from ${n} to its spawning creek. Pick a branch at each fork before the energy runs out.`,
+s5: (l, g) => `You choose how much water ${l} lets out each day. Keep the river at ${g} between the fish flow and the flood flow.`, s7: "Something spilled upstream and reached the purple marker. Tap the map where you think it started.",
+s7b: "Tap the map where you think it started.", goal: (n) => `Green marker: ${n}.`, endRun: "End run", fly: "Fly along the leaf's route", flyNeed: "Drop a leaf first: tap a stream or search an address.",
 explore: "Explore tools (race, what if, tours)", bld: (on) => `Buildings: ${on ? "on" : "off"}`, model: "Model estimate", live: "Live data",
-noteM: "Times and flows come from this page's model. Its typical flows differ from 896 measured monthly means by a median factor of 1.52, so a time can be half or double the real one.",
+noteM: "Times and flows come from this page's model. Its typical flows differ from 896 measured monthly means by a median factor of 1.52, and we found no timed trip on these rivers to check the times against.",
 d1: "Guess the arrival", d1I: (n) => `A leaf starts at the marked spot. How long until it reaches ${n}? The closer to the model's time, the more points.`,
 daily: "Today's challenge", dailyN: (d) => `Same spot for everyone on ${d} (Pacific time).`, rand: "Random spot", guess: "Your guess", lock: "Lock in my guess",
 d1R: (m, g, s) => `Model time: ${m}. Your guess: ${g}. Score ${s} of 100.`, d1S: "100 points if exact; none if off by 4 times or more.", best: (s) => `Your best today: ${s}`, noSpot: "Pick a spot first.", flyR: "Fly along this route",
@@ -1480,7 +1513,8 @@ passed: (l) => `From the Pacific it already passed where ${l} stood (removed; th
 rem: (l) => `Opened for fish on this map (cyan markers, approximate sites): ${l}.`, remY: (n, y) => `${n} (removed ${y})`, fishH: "salmon mapped", unnamed: "unnamed creek", bar: "barrier", here: (n) => `At the top of ${n}.`,
 d4N: "Barriers: ODFW fish passage barriers on this page (blocked or partly passable); ODFW matches them to the mapped stream within about 130 m, so a \"blocked\" one with salmon mapped just above it is counted as partly passable. Warm water: USFS NorWeST modeled August mean, not measured. Speeds and flows: model estimate. Dam removals: Oregon DEQ Rogue Basin plan (2011).",
 d5: "Dam operator", d5I: (l, g) => `Choose how much ${l} releases each day. Keep the river at ${g} under flood flow and above the fish flow. 10 points a day in the safe band; a day over flood flow loses 10.`,
-d5None: "Dam operator plays on the Rogue River and Applegate River pages (Lost Creek Lake and Applegate Lake).", storm: "Winter storm", summer: "Dry summer",
+d5Go: (l, n) => `${l} · ${n} map`,
+d5None: "This game is on two other maps. Choose a reservoir to play.", storm: "Winter storm", summer: "Dry summer",
 day: (k, n) => `Day ${k} of ${n}`, rel: "Release from the dam", run: "Run the day", inflow: "Flowing into the lake", full: (p) => `Lake ${p}% full`, atG: "At the gauge",
 flood: "flood flow", fish: "fish flow", over: "Over flood flow!", under: "Below the fish flow.", ok: "In the safe band.", spill: "The lake is full: the extra spills over.",
 empty: "The lake is empty: it can only pass what flows in.", score: (s) => `Score ${s} of 100.`, quit: "End the game",
@@ -1491,12 +1525,16 @@ d7: "Spill detective", d7I: "Something spilled upstream and was detected at the 
 d7Go: "New case", d7C: (t, c) => `The peak passed the marker ${t} after the spill, at about ${c} (for 500 kg).`, never: "Water from there never passes the marker. Try a stream that flows to it.",
 near: (t) => `Too close: from there the peak would reach the marker ${t} early. Go further upstream.`, far: (t) => `Too far: from there the peak would reach the marker ${t} late. Come downstream.`,
 branch: "Right timing, wrong creek.", found: (n, s) => `Found it in ${n} ${n === 1 ? "try" : "tries"}! Score ${s} of 100.`, give: "Show the answer", was: "The spill started at the red marker.", tries: (n) => `Guesses: ${n}`,
-d7N: "Spill timing: USGS method (Jobson, 1996), the same as the spill plume and the spill planner, from this page's model flows. Practice only; in a real spill call 911 and the Oregon Emergency Response System, 1-800-452-0311.",
+d7N: "Spill timing: USGS method (Jobson, 1996), the same as the spill plume and the spill planner, from this page's model flows.", d7P: "Practice only; in a real spill call 911 and the Oregon Emergency Response System, 1-800-452-0311.",
 },
 es: {
-play: "Jugar", playT: "Jugar: juegos en la cuenca real", ride: "Acompañar", fly: "Volar sobre la ruta de la hoja", flyNeed: "Primero suelta una hoja: toca un arroyo o busca una dirección.",
+play: "Jugar", playT: "Jugar: juegos en la cuenca real", playS: "Juegos en la cuenca real.", ride: "Acompañar", backG: ", volver a todos los juegos", how: "Cómo se juega", dataT: "Datos y precisión", soFar: "Lo que ha pasado",
+ds: { ride: "Vuela río abajo con tu hoja.", d1: "¿Cuánto tarda la hoja en llegar?", d2: "¿Cuánta agua lleva el río ahora mismo?", d3: "Encuentra el punto cuya agua llega primero.", d4: "Lleva un salmón hasta su arroyo de desove.", d5: "Maneja una presa en una tormenta o un verano seco.", d6: "Lo que has encontrado hasta ahora.", d7: "Averigua dónde empezó un derrame." },
+s1: (n) => `Una hoja sale del punto marcado. ¿Cuánto tarda en llegar a ${n}?`, s2: "¿Cuánta agua pasa por esta estación ahora mismo? Adivina y luego mira la lectura en vivo.", s4: (n) => `Lleva un salmón río arriba desde ${n} hasta su arroyo de desove. En cada bifurcación elige un brazo antes de que se acabe la energía.`,
+s5: (l, g) => `Tú eliges cuánta agua suelta ${l} cada día. Mantén el río en ${g} entre el caudal para peces y el caudal de inundación.`, s7: "Algo se derramó río arriba y llegó a la marca morada. Toca el mapa donde crees que empezó.",
+s7b: "Toca el mapa donde crees que empezó.", goal: (n) => `Marca verde: ${n}.`, endRun: "Terminar", fly: "Volar sobre la ruta de la hoja", flyNeed: "Primero suelta una hoja: toca un arroyo o busca una dirección.",
 explore: "Herramientas de Explorar (carrera, ¿y si?, recorridos)", bld: (on) => `Edificios: ${on ? "sí" : "no"}`, model: "Estimación del modelo", live: "Datos en vivo",
-noteM: "Los tiempos y caudales salen del modelo de esta página. Sus caudales típicos difieren de 896 medias mensuales medidas por un factor mediano de 1.52, así que un tiempo puede ser la mitad o el doble del real.",
+noteM: "Los tiempos y caudales salen del modelo de esta página. Sus caudales típicos difieren de 896 medias mensuales medidas por un factor mediano de 1.52, y no encontramos mediciones de cuánto tarda el agua en recorrer estos ríos para comprobar los tiempos.",
 d1: "Adivina la llegada", d1I: (n) => `Una hoja sale del punto marcado. ¿Cuánto tarda en llegar a ${n}? Cuanto más cerca del tiempo del modelo, más puntos.`,
 daily: "Reto de hoy", dailyN: (d) => `El mismo punto para todos el ${d} (hora del Pacífico).`, rand: "Punto al azar", guess: "Tu respuesta", lock: "Confirmar mi respuesta",
 d1R: (m, g, s) => `Tiempo del modelo: ${m}. Tu respuesta: ${g}. ${s} de 100 puntos.`, d1S: "100 puntos si aciertas; ninguno si fallas por 4 veces o más.", best: (s) => `Tu mejor de hoy: ${s}`, noSpot: "Primero elige un punto.", flyR: "Volar sobre esta ruta",
@@ -1524,7 +1562,8 @@ passed: (l) => `Desde el Pacífico ya pasó por donde estaban ${l} (retiradas; e
 rem: (l) => `Abiertas para los peces en este mapa (marcas celestes, sitios aproximados): ${l}.`, remY: (n, y) => `${n} (retirada en ${y})`, fishH: "salmón registrado", unnamed: "arroyo sin nombre", bar: "barrera", here: (n) => `En lo alto de ${n}.`,
 d4N: "Barreras: barreras al paso de peces de ODFW en esta página (bloquean o paso parcial); ODFW las asigna al arroyo del mapa dentro de unos 130 m, así que una \"que bloquea\" con salmón registrado justo arriba cuenta como paso parcial. Agua tibia: media de agosto modelada por USFS NorWeST, no medida. Velocidades y caudales: estimación del modelo. Retiro de presas: plan de la cuenca del Rogue del DEQ de Oregón (2011).",
 d5: "Operador de presa", d5I: (l, g) => `Elige cuánta agua suelta ${l} cada día. Mantén el río en ${g} bajo el caudal de inundación y sobre el caudal para peces. 10 puntos por día en la franja segura; un día sobre el caudal de inundación resta 10.`,
-d5None: "El operador de presa se juega en las páginas del río Rogue y del río Applegate (Lost Creek Lake y Applegate Lake).", storm: "Tormenta de invierno", summer: "Verano seco",
+d5Go: (l, n) => `${l} · mapa de ${n}`,
+d5None: "Este juego está en otros dos mapas. Elige un embalse para jugar.", storm: "Tormenta de invierno", summer: "Verano seco",
 day: (k, n) => `Día ${k} de ${n}`, rel: "Descarga de la presa", run: "Pasar el día", inflow: "Entra al lago", full: (p) => `Lago al ${p}%`, atG: "En la estación",
 flood: "caudal de inundación", fish: "caudal para peces", over: "¡Sobre el caudal de inundación!", under: "Bajo el caudal para peces.", ok: "En la franja segura.", spill: "El lago está lleno: el exceso se derrama.",
 empty: "El lago está vacío: solo puede pasar lo que entra.", score: (s) => `${s} de 100 puntos.`, quit: "Terminar el juego",
@@ -1535,7 +1574,7 @@ d7: "Detective de derrames", d7I: "Algo se derramó río arriba y se detectó en
 d7Go: "Nuevo caso", d7C: (t, c) => `El pico pasó por la marca ${t} después del derrame, con unos ${c} (para 500 kg).`, never: "El agua de ahí nunca pasa por la marca. Prueba un arroyo que llegue a ella.",
 near: (t) => `Muy cerca: desde ahí el pico llegaría a la marca ${t} antes. Sube más.`, far: (t) => `Muy lejos: desde ahí el pico llegaría a la marca ${t} después. Baja.`,
 branch: "Tiempo correcto, arroyo equivocado.", found: (n, s) => `¡Encontrado en ${n} ${n === 1 ? "intento" : "intentos"}! ${s} de 100 puntos.`, give: "Ver la respuesta", was: "El derrame empezó en la marca roja.", tries: (n) => `Intentos: ${n}`,
-d7N: "Tiempos del derrame: método del USGS (Jobson, 1996), el mismo de la pluma y del planificador de derrames, con los caudales del modelo de esta página. Solo práctica; en un derrame real llama al 911 y al Oregon Emergency Response System, 1-800-452-0311.",
+d7N: "Tiempos del derrame: método del USGS (Jobson, 1996), el mismo de la pluma y del planificador de derrames, con los caudales del modelo de esta página.", d7P: "Solo práctica; en un derrame real llama al 911 y al Oregon Emergency Response System, 1-800-452-0311.",
 },
 };
 const Y = () => GT[lang];
@@ -1583,6 +1622,8 @@ function gDot(color, u, v, k) { const d = makeDot(color); const [x, z] = toXZ(u,
 function gUndot(d) { if (!d) return; W.scene.remove(d); if (d.material) { if (d.material.map) d.material.map.dispose(); d.material.dispose(); } const k = gDots.indexOf(d); if (k >= 0) gDots.splice(k, 1); }
 const tSlider = (v) => 1800 * Math.pow(86400 * 60 / 1800, v / 1000);          // 30 min .. 60 days, log scale
 const tSliderInv = (t) => clamp(Math.round(1000 * Math.log(t / 1800) / Math.log(86400 * 60 / 1800)), 0, 1000);
+const GMORE = new Set(), more = (k, title, html) => `<details class="gmore" data-k="${k}"${GMORE.has(k) ? " open" : ""}><summary>${esc(title)}</summary>${html}</details>`;
+const howBox = (id, ...txt) => more(id + "how", Y().how, txt.map((x) => `<p class="small">${esc(x)}</p>`).join("")), dataBox = (id, html) => more(id + "data", Y().dataT, html), sm = (x) => `<p class="small">${esc(x)}</p>`;
 const noteBox = (kind, txt) => `<p class="small gnote"><b>${esc(kind === "live" ? Y().live : Y().model)}:</b> ${esc(txt)}</p>`;
 const PAGES = ["ashland", "wagner", "bear", "rogue", "applegate", "illinois", "littlebutte", "evans"];
 const GAMES = ["d1", "d2", "d3", "d4", "d5", "d7"];
@@ -1618,11 +1659,12 @@ if (G1.daily) { const day = pacDay(), all = store.get("wsDaily", {}); const k = 
 gUndot(G1.dot); G1.dot = null; badge("d", "d1"); return G1.res;
 }
 const d1HTML = () => { const t = Y(), r = G1.res, best = store.get("wsDaily", {})[`${pacDay()}|${D.key}`];
-return `<p class="small">${esc(t.d1I(seaName()))}</p><div class="row"><button type="button" id="g1day">${esc(t.daily)}</button><button type="button" id="g1rnd">${esc(t.rand)}</button></div>
-${G1.spot && G1.daily ? `<p class="small">${esc(t.dailyN(pacDay()))}</p>` : ""}${best >= 0 ? `<p class="small">${esc(t.best(best))}</p>` : ""}
-${G1.spot && !r ? `<label for="g1t">${esc(t.guess)}: <output id="g1o">${esc(W.fmtT(G1.guess))}</output></label><input type="range" id="g1t" min="0" max="1000" step="1" value="${tSliderInv(G1.guess)}"><div class="row"><button type="button" id="g1lock">${esc(t.lock)}</button></div>` : ""}
-${r ? (r.err ? `<p role="status">${esc(r.err)}</p>` : `<p role="status"><b>${esc(t.d1R(W.fmtT(r.t), W.fmtT(r.g), r.s))}</b></p><div class="row"><button type="button" id="g1fly">${esc(t.flyR)}</button></div>`) : ""}
-<p class="small">${esc(t.d1S)}</p>${noteBox("model", t.noteM)}${noteBox("live", t.d1L)}`; };
+const pick = `<div class="row"><button type="button" id="g1day"${G1.spot ? "" : ` class="gmain"`}>${esc(t.daily)}</button><button type="button" id="g1rnd">${esc(t.rand)}</button></div>`;
+return `${G1.spot ? "" : `<p>${esc(t.s1(seaName()))}</p>${pick}`}
+${G1.spot && !r ? `<label for="g1t">${esc(t.guess)}: <output id="g1o" class="gbig">${esc(W.fmtT(G1.guess))}</output></label><input type="range" id="g1t" min="0" max="1000" step="1" value="${tSliderInv(G1.guess)}"><button type="button" id="g1lock" class="gmain">${esc(t.lock)}</button>` : ""}
+${r ? (r.err ? `<p role="status">${esc(r.err)}</p>` : `<p role="status"><b>${esc(t.d1R(W.fmtT(r.t), W.fmtT(r.g), r.s))}</b></p><button type="button" id="g1fly" class="gmain">${esc(t.flyR)}</button>`) : ""}
+${G1.spot ? pick : ""}${G1.spot && G1.daily ? sm(t.dailyN(pacDay())) : ""}${best >= 0 ? sm(t.best(best)) : ""}
+${howBox("d1", t.d1I(seaName()), t.d1S)}${dataBox("d1", noteBox("model", t.noteM) + noteBox("live", t.d1L))}`; };
 function d1Wire() {
 const a = $("g1day"); if (!a) return;
 a.addEventListener("click", () => { d1Pick(true); gRedraw("gd-d1"); }); $("g1rnd").addEventListener("click", () => { d1Pick(false); gRedraw("gd-d1"); });
@@ -1656,12 +1698,12 @@ return G2.res;
 const d2HTML = () => { const t = Y(); if (!G2.id) G2.id = g2Def(); const G = D.gauges.find((g) => g.id === G2.id); const md = medToday(G);
 if (!(G2.guess > 0)) G2.guess = md > 0 ? md : 100; const lo = (md > 0 ? md : 100) / 20; const r = G2.res;
 const sv = clamp(Math.round(500 + 500 * Math.log(G2.guess / (lo * 20)) / Math.log(20)), 0, 1000);
-return `<p class="small">${esc(t.d2I)}</p><label for="g2g">${esc(t.gauge)}</label><select id="g2g">${g2Gauges().map((g) => `<option value="${esc(g.id)}"${g.id === G2.id ? " selected" : ""}>${esc(g.name.replace(/, (OR|CA)$/, ""))}</option>`).join("")}</select>
+return `<p>${esc(t.s2)}</p><label for="g2g">${esc(t.gauge)}</label><select id="g2g">${g2Gauges().map((g) => `<option value="${esc(g.id)}"${g.id === G2.id ? " selected" : ""}>${esc(g.name.replace(/, (OR|CA)$/, ""))}</option>`).join("")}</select>
 ${md > 0 ? `<p class="small">${esc(t.normal(W.UN.q(md)))}</p>` : ""}
-<label for="g2q">${esc(t.guess)}: <output id="g2o">${esc(W.UN.q(G2.guess))}</output></label><input type="range" id="g2q" min="0" max="1000" step="1" value="${sv}" data-lo="${lo}">
-<div class="row"><button type="button" id="g2go"${G2.busy ? " disabled" : ""}>${esc(G2.busy ? t.wait : t.reveal)}</button></div>
+<label for="g2q">${esc(t.guess)}: <output id="g2o" class="gbig">${esc(W.UN.q(G2.guess))}</output></label><input type="range" id="g2q" min="0" max="1000" step="1" value="${sv}" data-lo="${lo}">
+<button type="button" id="g2go" class="gmain"${G2.busy ? " disabled" : ""}>${esc(G2.busy ? t.wait : t.reveal)}</button>
 ${r ? (r.err ? `<p role="status">${esc(r.err)}</p>` : `<p role="status"><b>${esc(t.d2R(W.UN.q(r.q), r.at ? W.fmtWhen(new Date(r.at)) : "", W.UN.q(r.g), r.s))}</b>${r.note ? ` <span class="small">${esc(r.note)}</span>` : ""}</p>`) : ""}
-${noteBox("live", t.d2F)}`; };
+${howBox("d2", t.d2I)}${dataBox("d2", noteBox("live", t.d2F))}`; };
 function d2Wire() {
 const s = $("g2g"); if (!s) return;
 s.addEventListener("change", (e) => { G2.id = e.target.value; G2.guess = 0; G2.res = null; gRedraw("gd-d2"); });
@@ -1740,9 +1782,10 @@ const b = $("g3nonick"); if (b) b.addEventListener("click", () => { try { localS
 }
 W.HOOKS.drop.push(() => { if (GM.quiet) return; if (GM.active === "d3") d3Drop(); else if (GM.active === "d7") d7Guess(); });
 const d3HTML = () => { const t = Y(), b = G3.area ? d3Best(G3.area) : d3Best(d3Area() || { day: pacDay() });
-return `<p class="small">${esc(t.d3I(seaName()))}</p><div class="row"><button type="button" id="g3go">${esc(t.d3Go)}</button>${G3.on ? `<button type="button" id="g3stop">${esc(t.stop)}</button>` : ""}</div>
-${G3.msg ? `<p role="status">${esc(G3.msg)}</p>` : ""}${b ? `<p><b>${esc(t.d3Best(W.fmtT(b.t)))}</b></p>` : ""}${EP ? lbHTML(G3.area || d3Area()) : `<p class="small">${esc(t.d3B)}</p>`}${noteBox("model", t.noteM)}`; };
-function d3Wire() { const a = $("g3go"); if (!a) return; a.addEventListener("click", () => { d3Start(); if (EP) { LB.sent = ""; lbLoad(G3.area); } gRedraw("gd-d3"); if (narrow()) openG(false); }); const s = $("g3stop"); if (s) s.addEventListener("click", () => { d3Stop(); G3.msg = ""; gRedraw("gd-d3"); }); if (EP) lbWire(); }
+return `${G3.on ? "" : `<p>${esc(t.d3I(seaName()))}</p>`}${G3.msg ? `<p role="status"><b>${esc(G3.msg)}</b></p>` : ""}${b ? `<p>${esc(t.d3Best(W.fmtT(b.t)))}</p>` : ""}
+${G3.on ? `<div class="row"><button type="button" id="g3stop">${esc(t.stop)}</button></div>` : `<button type="button" id="g3go" class="gmain">${esc(t.d3Go)}</button>`}
+${EP ? lbHTML(G3.area || d3Area()) : ""}${howBox("d3", t.d3I(seaName()), ...(EP ? [] : [t.d3B]))}${dataBox("d3", noteBox("model", t.noteM))}`; };
+function d3Wire() { const a = $("g3go"); if (a) a.addEventListener("click", () => { d3Start(); if (EP) { LB.sent = ""; lbLoad(G3.area); } gRedraw("gd-d3"); const A = G3.area; if (A) gFrame([0, 1, 2, 3, 4, 5, 6, 7].map((k) => [A.u + A.r * Math.cos(k * Math.PI / 4) / D.wkm, A.v + A.r * Math.sin(k * Math.PI / 4) / D.hkm])); }); const s = $("g3stop"); if (s) s.addEventListener("click", () => { d3Stop(); G3.msg = ""; gRedraw("gd-d3"); }); if (EP) lbWire(); }
 const TWB = D.tw ? Uint8Array.from(atob(D.tw), (c) => c.charCodeAt(0)) : null;
 const twAt = (i) => TWB && TWB[2 * i] ? TWB[2 * i] / 10 : 0;
 const OUTSEG = (() => { let o = -1; for (let i = 0; i < NIN; i++) if ((S.dn[i] < 0 || S.dn[i] >= NIN) && (o < 0 || S.da[i] > S.da[o])) o = i; return o; })();
@@ -1859,23 +1902,24 @@ if (a.t >= a.dur) { SAL.anim.shift(); if (!SAL.anim.length) gRedraw("gd-d4"); }
 }
 const segName = (i) => place(D.names[S.n[i]] || Y().unnamed);
 const d4HTML = () => { const t = Y(), m = salmonMask(); const startN = OUTSEG >= 0 && S.dn[OUTSEG] < 0 ? t.sea : t.edge;
-let body = `<p class="small">${esc(t.d4I(startN))}</p><div class="row"><button type="button" id="g4go">${esc(SAL.on ? t.d4New : t.d4Go)}</button>${salLong().length ? `<button type="button" id="g4long">${esc(t.d4Long)}</button>` : ""}${SAL.on ? `<button type="button" id="g4stop">${esc(t.stop)}</button>` : ""}</div>`;
-if (SAL.on) {
-const pct = salPct(), busy = SAL.anim.length > 0;
-const rl = remSeg.map((i, k) => i >= 0 ? t.remY(REMOVED[k].n, REMOVED[k].y) : "").filter(Boolean);
-if (rl.length) body += `<p class="small">${esc(t.rem(rl.join("; ")))}</p>`;
-body += `<p><b>${esc(t.d4T(segName(SAL.tgt)))}</b></p><label for="g4e">${esc(t.energy)}: ${pct}%</label><meter id="g4e" min="0" max="100" low="25" high="60" optimum="100" value="${pct}" style="inline-size:100%"></meter>
-<p class="small">${esc(t.here(segName(SAL.seg)))}</p><ul class="small">${SAL.keep.concat(SAL.log).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-if (!SAL.over) {
+const go = `<button type="button" id="g4go" class="gmain">${esc(SAL.on ? t.d4New : t.d4Go)}</button>${salLong().length ? `<button type="button" id="g4long" class="gwide">${esc(t.d4Long)}</button>` : ""}`, all = SAL.keep ? SAL.keep.concat(SAL.log) : [];
+let body = "";
+if (!SAL.on) body = `<p>${esc(t.s4(startN))}</p>${go}`;
+else {
+const pct = salPct(), busy = SAL.anim.length > 0, last = SAL.log[SAL.log.length - 1] || "";
+body = `<div class="gstat"><label for="g4e">${esc(t.energy)}: ${pct}%</label><meter id="g4e" min="0" max="100" low="25" high="60" optimum="100" value="${pct}"></meter><button type="button" id="g4stop">${esc(t.endRun)}</button></div>`;
+if (SAL.over) body += `<p role="status"><b>${esc(last)}</b></p>${go}`;
+else {
 const ch = salChoices();
-body += `<p><b>${esc(t.fork)}</b></p><div class="opts">${ch.map((j) => `<button type="button" data-sal="${j}"${busy ? " disabled" : ""}>${esc(segName(j))} · ${esc(W.UN.q(W.state.Q[j]))}${S.fish && m && S.fish[j] & m ? ` · ${esc(t.fishH)}` : ""}</button>`).join("")}
-${SAL.seg !== OUTSEG ? `<button type="button" id="g4back"${busy ? " disabled" : ""}>${esc(t.back)}</button>` : ""}</div>`;
+body += `<p class="small">${esc(t.here(segName(SAL.seg)))} ${esc(t.goal(segName(SAL.tgt)))}</p>${last ? `<p class="small gev" role="status">${esc(last)}</p>` : ""}<p><b>${esc(t.fork)}</b></p><div class="gways">${ch.map((j) => `<button type="button" data-sal="${j}"${busy ? " disabled" : ""}><b>${esc(segName(j))}</b> <span>${esc(W.UN.q(W.state.Q[j]))}${S.fish && m && S.fish[j] & m ? ` · ${esc(t.fishH)}` : ""}</span></button>`).join("")}</div>
+${SAL.seg !== OUTSEG ? `<button type="button" id="g4back" class="gquiet"${busy ? " disabled" : ""}>${esc(t.back)}</button>` : ""}`;
 }
 }
-return body + noteBox("model", t.noteM) + `<p class="small">${esc(t.d4N)}</p>`; };
+const rl = remSeg.map((i, k) => i >= 0 ? t.remY(REMOVED[k].n, REMOVED[k].y) : "").filter(Boolean);
+return body + (SAL.on && all.length ? more("d4log", t.soFar, `<ul class="small">${all.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "") + howBox("d4", t.d4I(startN), ...(rl.length ? [t.rem(rl.join("; "))] : [])) + dataBox("d4", noteBox("model", t.noteM) + sm(t.d4N)); };
 function d4Wire() {
-const a = $("g4go"); if (!a) return; a.addEventListener("click", () => { salStart(); gRedraw("gd-d4"); });
-const lg = $("g4long"); if (lg) lg.addEventListener("click", () => { salStart(undefined, true); gRedraw("gd-d4"); });
+const show = () => { gRedraw("gd-d4"); if (SAL.on) gFrame(SAL.path.flatMap((i) => [0, 0.5, 1].map((f) => W.pointOnSeg(i, f)))); }, a = $("g4go"); if (a) a.addEventListener("click", () => { salStart(); show(); });
+const lg = $("g4long"); if (lg) lg.addEventListener("click", () => { salStart(undefined, true); show(); });
 const s = $("g4stop"); if (s) s.addEventListener("click", () => { salStop(); gRedraw("gd-d4"); });
 const box = $("gd-d4"); if (box) box.querySelectorAll("button[data-sal]").forEach((b) => b.addEventListener("click", () => salChoose(+b.dataset.sal)));
 const bk = $("g4back"); if (bk) bk.addEventListener("click", salBack);
@@ -1939,19 +1983,21 @@ Object.assign(WI, { storm: st.kind === "storm" ? d.f : 1, melt: 1, dry: st.kind 
 function d5Run(r) { const st = G5.st; if (!st) return null; const rec = damDay(st, r === undefined ? G5.rel : r); if (st.k >= st.days.length) badge("d", "d5"); else d5Show(); return rec; }
 function d5End() { if (G5.saved) { Object.assign(WI, G5.saved); G5.saved = null; W.refresh(); drawWIBan(); } G5.st = null; }
 const d5HTML = () => { const t = Y(); if (G5.P === undefined) G5.P = damSetup(); const P = G5.P;
-if (!P) return `<p class="small">${esc(t.d5None)}</p>`;
+if (!P) return `<p>${esc(t.d5None)}</p><div class="opts">${(window.SHEDS_NAV || []).filter((n) => n.key === "rogue" || n.key === "applegate").sort((a) => (a.key === "rogue" ? -1 : 1)).map((n) => `<a class="golink gbtnlink" href="${esc(n.href)}#mode=play">${esc(t.d5Go(place(n.key === "rogue" ? "Lost Creek Lake" : "Applegate Lake"), n.name))}</a>`).join("")}</div>`;
 const gN = P.G.name.replace(/, (OR|CA)$/, ""), st = G5.st;
-let h = `<p class="small">${esc(t.d5I(place(P.lake), gN))}</p><div class="row"><button type="button" data-d5="storm">${esc(t.storm)}</button><button type="button" data-d5="summer">${esc(t.summer)}</button>${st ? `<button type="button" id="g5end">${esc(t.quit)}</button>` : ""}</div>`;
+const go = `<button type="button" data-d5="storm" class="gmain">${esc(t.storm)}</button><button type="button" data-d5="summer" class="gwide">${esc(t.summer)}</button>`;
+let h = st ? "" : `<p>${esc(t.s5(place(P.lake), gN))}</p>${go}`;
 if (st) {
 const last = st.log[st.log.length - 1], done = st.k >= st.days.length, d = st.days[Math.min(st.k, st.days.length - 1)];
 h += `<p class="small">${esc(t.flood)} ${esc(W.UN.q(st.flood))} · ${esc(t.fish)} ${esc(W.UN.q(st.fish))} · ${esc(t.full(Math.round(100 * st.S / st.cap)))}</p>`;
 if (last) h += `<p role="status">${esc(t.day(last.k + 1, st.days.length))}: ${esc(t.atG)} ${esc(W.UN.q(last.q))} · <b>${esc(last.band === "over" ? t.over : last.band === "under" ? t.under : t.ok)}</b>${last.note ? ` ${esc(last.note === "spill" ? t.spill : t.empty)}` : ""}</p>`;
 if (!done) { const hi = Math.max(5 * d.I, st.flood * 0.6, 100);
-h += `<p><b>${esc(t.day(st.k + 1, st.days.length))}</b> · ${esc(t.inflow)} ${esc(W.UN.q(d.I))}</p><label for="g5r">${esc(t.rel)}: <output id="g5o">${esc(W.UN.q(G5.rel))}</output></label>
-<input type="range" id="g5r" min="0" max="${Math.round(hi)}" step="${Math.max(1, Math.round(hi / 400))}" value="${Math.round(G5.rel)}"><div class="row"><button type="button" id="g5run">${esc(t.run)}</button></div>`; }
-else h += `<p><b>${esc(t.score(damScore(st)))}</b></p>`;
+h += `<p><b>${esc(t.day(st.k + 1, st.days.length))}</b> · ${esc(t.inflow)} ${esc(W.UN.q(d.I))}</p><label for="g5r">${esc(t.rel)}: <output id="g5o" class="gbig">${esc(W.UN.q(G5.rel))}</output></label>
+<input type="range" id="g5r" min="0" max="${Math.round(hi)}" step="${Math.max(1, Math.round(hi / 400))}" value="${Math.round(G5.rel)}"><button type="button" id="g5run" class="gmain">${esc(t.run)}</button>`; }
+else h += `<p class="gbig">${esc(t.score(damScore(st)))}</p>${go}`;
+h += `<button type="button" id="g5end" class="gquiet">${esc(t.quit)}</button>`;
 }
-return h + noteBox("model", t.noteM) + `<p class="small">${esc(t.d5N(P.stage, W.UN.q(P.flood), W.UN.q(P.fish), P.nw))}</p>`; };
+return h + howBox("d5", t.d5I(place(P.lake), gN)) + dataBox("d5", noteBox("model", t.noteM) + sm(t.d5N(P.stage, W.UN.q(P.flood), W.UN.q(P.fish), P.nw))); };
 function d5Wire() {
 const box = $("gd-d5"); if (!box) return;
 box.querySelectorAll("button[data-d5]").forEach((b) => b.addEventListener("click", () => { d5Start(b.dataset.d5); gRedraw("gd-d5"); }));
@@ -1999,23 +2045,48 @@ gRedraw("gd-d7"); return j;
 }
 function d7Reveal() { if (!G7.src || G7.sdot) return; G7.sdot = gDot("#ff3b30", G7.src.u, G7.src.v, 1.1); }
 const d7HTML = () => { const t = Y();
-return `<p class="small">${esc(t.d7I)}</p><div class="row"><button type="button" id="g7go">${esc(t.d7Go)}</button>${G7.on && !G7.found ? `<button type="button" id="g7give">${esc(t.give)}</button>` : ""}${G7.on ? `<button type="button" id="g7stop">${esc(t.stop)}</button>` : ""}</div>
-${G7.on ? `<p><b>${esc(t.d7C(W.fmtT(G7.obs), mgL(G7.cp)))}</b></p><p class="small">${esc(t.tries(G7.n))}</p>` : ""}${G7.msg ? `<p role="status">${esc(G7.msg)}</p>` : ""}${G7.sdot && !G7.found ? `<p class="small">${esc(t.was)}</p>` : ""}
-${noteBox("model", t.noteM)}<p class="small">${esc(t.d7N)}</p>`; };
+const on = G7.on && !G7.found;
+return `${G7.on ? "" : `<p>${esc(t.s7)}</p>`}${G7.on ? `<p>${esc(t.d7C(W.fmtT(G7.obs), mgL(G7.cp)))}</p>` : ""}${G7.msg ? `<p role="status"><b>${esc(G7.msg)}</b></p>` : G7.on ? `<p><b>${esc(t.s7b)}</b></p>` : ""}${G7.on ? sm(t.tries(G7.n)) : ""}
+${on ? "" : `<button type="button" id="g7go" class="gmain">${esc(t.d7Go)}</button>`}${G7.on ? `<div class="row">${on ? `<button type="button" id="g7give">${esc(t.give)}</button>` : ""}<button type="button" id="g7stop">${esc(t.stop)}</button></div>` : ""}
+${sm(t.d7P)}${howBox("d7", t.d7I)}${dataBox("d7", noteBox("model", t.noteM) + sm(t.d7N))}`; };
 function d7Wire() {
-const a = $("g7go"); if (!a) return; a.addEventListener("click", () => { d7Start(); gRedraw("gd-d7"); if (narrow()) openG(false); });
+const a = $("g7go"); if (a) a.addEventListener("click", () => { d7Start(); gRedraw("gd-d7"); });
 const g = $("g7give"); if (g) g.addEventListener("click", () => { d7Reveal(); G7.msg = Y().was; gRedraw("gd-d7"); });
 const s = $("g7stop"); if (s) s.addEventListener("click", () => { d7Stop(); G7.msg = ""; gRedraw("gd-d7"); });
 }
 const css4 = document.createElement("style");
 css4.textContent = `
 #gpanel { position: absolute; inset: .6rem .6rem auto auto; inline-size: min(24rem, calc(100% - 1.2rem)); max-block-size: calc(100% - 1.2rem); overflow: auto; z-index: 4; }
-#gpanel details { border-block-start: 1px solid var(--line); padding-block: .2rem; } #gpanel summary { font-weight: 600; }
-#gpanel label { display: block; margin-block-start: .4rem; } #gpanel input[type=range], #gpanel select { inline-size: 100%; }
-#gpanel .opts button { display: block; inline-size: 100%; text-align: start; margin-block-start: .3rem; min-block-size: 2.4rem; }
+#gpanel p { margin-block: .5rem; } #gpanel label { display: block; margin-block-start: .6rem; } #gpanel input[type=range], #gpanel select { inline-size: 100%; min-block-size: 2.75rem; }
+/* rows of a list of things to open: Play's games and Explore's tools */
+.gsec, #xpanel > details { border-block-start: 1px solid var(--line); padding-block: 0; }
+.gsec > summary, #xpanel > details > summary { display: flex; align-items: center; gap: .8rem; min-block-size: 4.25rem; padding-block: .4rem; list-style: none; cursor: pointer; }
+.gsec > summary::-webkit-details-marker, #xpanel > details > summary::-webkit-details-marker { display: none; }
+.gsec > summary svg { flex: none; inline-size: 2rem; block-size: 2rem; fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.grow { flex: 1; min-inline-size: 0; } .grow b { display: block; font-size: 1.05rem; line-height: 1.3; } .grow .gds { display: block; font-size: .9rem; font-weight: 400; line-height: 1.35; color: var(--muted); }
+.gsec > summary::after, #xpanel > details > summary::after { content: ""; flex: none; inline-size: .55rem; block-size: .55rem; margin-inline-end: .3rem; border: solid var(--muted); border-width: 2px 2px 0 0; rotate: 45deg; }
+#xpanel > details > summary::after { rotate: 135deg; } #xpanel > details[open] > summary::after { rotate: -45deg; }
+/* one game at a time: an open game takes the place of the list, and its own row is the way back */
+#gpanel:has(.gsec[open]) :is(.gsec:not([open]), .gintro, .glast) { display: none; }
+/* an open game has one title row: its own, with Close at the end of it */
+#gpanel:has(.gsec[open]) .panelhead { position: absolute; inset: .35rem .6rem auto auto; margin: 0; padding: 0; background: none; z-index: 2; } #gpanel:has(.gsec[open]) .panelhead h2 { display: none; } #gpanel:has(.gsec[open]) .gsec[open] > summary { padding-inline-end: 5.5rem; } #gpanel.playing.playing .gsec[open] > summary { padding-inline-end: 5.5rem; }
+.gsec[open] { border: 0; } .gsec[open] > summary { min-block-size: 2.75rem; padding-block: 0; border-block-end: 1px solid var(--line); } .gsec[open] > summary::after { order: -1; rotate: -135deg; margin-inline: .3rem -.2rem; border-color: var(--text); }
+.gsec[open] > summary svg { inline-size: 1.6rem; block-size: 1.6rem; } .gsec[open] > summary .gds { display: none; } .gsec[open] > summary b { font-size: 1.25rem; } .gsec:not([open]) > summary .vh { display: none; }
+#gpanel .gbody { padding-block: .6rem .2rem; line-height: 1.45; }
+#gpanel .gmain, #gpanel .gwide, #gpanel .gquiet, #gpanel .gbtnlink { display: flex; align-items: center; justify-content: center; inline-size: 100%; min-block-size: 3rem; margin-block-start: .5rem; text-align: center; }
+#gpanel .row > .gmain { inline-size: auto; flex: 1 1 auto; margin: 0; } #gpanel .gmain { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+#gpanel .gquiet { background: transparent; min-block-size: 2.75rem; } #gpanel .gbtnlink { border: 1px solid var(--line); border-radius: .5rem; background: #1b2731; color: var(--text); text-decoration: none; }
+#gpanel .gbig { font-size: 1.25rem; font-weight: 700; color: var(--accent); }
+#gpanel .gmore { border-block-start: 1px solid var(--line); margin-block-start: .6rem; } #gpanel .gmore + .gmore { margin-block-start: 0; } #gpanel .gmore > summary { min-block-size: 2.75rem; padding-block: .6rem; font-size: .95rem; list-style: none; } #gpanel .gmore > summary::after { content: ""; inline-size: .5rem; block-size: .5rem; margin-inline: auto .4rem; border: solid var(--muted); border-width: 2px 2px 0 0; rotate: 135deg; } #gpanel .gmore[open] > summary::after { rotate: -45deg; }
+#gpanel #gbld[aria-pressed] { background: #1b2731; border-color: var(--line); color: var(--text); font-weight: 400; }
+#gpanel .gstat { display: flex; align-items: center; gap: .6rem; } #gpanel .gstat label { margin: 0; white-space: nowrap; font-weight: 700; } #gpanel .gstat meter { flex: 1; min-inline-size: 3rem; block-size: 1rem; } #gpanel .gstat button { min-block-size: 2.75rem; white-space: nowrap; }
+#gpanel .gways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } #gpanel .gways button { min-block-size: 3.25rem; padding: .3rem .5rem; line-height: 1.25; } #gpanel .gways button:only-child { grid-column: 1 / -1; } #gpanel .gways :is(b, span) { display: block; overflow-wrap: anywhere; } #gpanel .gways span { font-size: .85rem; color: var(--muted); }
+#gpanel .opts button { display: block; inline-size: 100%; text-align: start; margin-block-start: .3rem; min-block-size: 2.75rem; } #gpanel .opts .gmain { text-align: center; }
 #gpanel ul { margin: .3rem 0; padding-inline-start: 1.2rem; } #gpanel .gnote { border-inline-start: 3px solid #f4a51c; padding-inline-start: .4rem; }
 body.flying #gpanel { display: none !important; }
-@media (max-width: 40em) { #gpanel { position: fixed; inset: auto 0 0 0; inline-size: auto; max-block-size: 70vh; border-radius: .9rem .9rem 0 0; z-index: 6; } }`;
+@media (max-width: 40em) { #gpanel { position: fixed; inset: auto 0 0 0; inline-size: auto; max-block-size: 70vh; border-radius: .9rem .9rem 0 0; z-index: 6; }
+/* while a game is on, the map keeps most of a phone's screen */
+html #gpanel.playing.playing { max-block-size: max(42vh, 15rem); padding: .3rem .75rem .5rem; } #gpanel.playing .panelhead { display: none; } #gpanel.playing p { margin-block: .3rem; } #gpanel.playing .gbody { padding-block: .3rem 0; } }`;
 document.head.appendChild(css4);
 const gbtn = mkEl("button", "gbtn"); gbtn.type = "button"; gbtn.setAttribute("aria-expanded", "false"); gbtn.setAttribute("aria-controls", "gpanel");
 if (xbtn.parentNode) xbtn.parentNode.insertBefore(gbtn, xbtn);
@@ -2051,36 +2122,44 @@ if (!fromMode && open && !shellOn() && DE.dataset && dsMode() !== "play") setMod
 gbtn.addEventListener("click", () => { if (gp.hidden && shellOn() && dsMode() !== "play") setMode("play"); else openG(gp.hidden); });
 if (ptog) ptog.addEventListener("click", () => { if (!gp.hidden) { gp.hidden = true; gbtn.setAttribute("aria-expanded", "false"); } });
 xbtn.addEventListener("click", () => { if (!gp.hidden) { gp.hidden = true; gbtn.setAttribute("aria-expanded", "false"); } });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !F && !gp.hidden) openG(false); });
-const GSEC = [["gd-d1", "d1", d1HTML, d1Wire], ["gd-d2", "d2", d2HTML, d2Wire], ["gd-d3", "d3", d3HTML, d3Wire], ["gd-d4", "d4", d4HTML, d4Wire], ["gd-d5", "d5", d5HTML, d5Wire], ["gd-d7", "d7", d7HTML, d7Wire], ["gd-d6", "d6", d6HTML, d6Wire]];
-const GOPEN = new Set();
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape" || F || gp.hidden) return; const d = gp.querySelector(".gsec[open]"), s = d && d.querySelector("summary"); if (s) { s.click(); s.focus(); } else openG(false); });
+const GSEC = [["gd-d4", "d4", d4HTML, d4Wire], ["gd-d1", "d1", d1HTML, d1Wire], ["gd-d3", "d3", d3HTML, d3Wire], ["gd-d7", "d7", d7HTML, d7Wire], ["gd-d2", "d2", d2HTML, d2Wire], ["gd-d5", "d5", d5HTML, d5Wire], ["gd-d6", "d6", d6HTML, d6Wire]];
+const WAVE = (y) => `M3 ${y}c3-2.4 3 2.4 6 0s3 2.4 6 0 3 2.4 6 0`, ICON = { ride: "M5 19C5 9 11 4 20 4c0 10-5 15-15 15zM5 19l8-8", d1: "M12 3a9 9 0 1 0 .01 0zM12 7v5l3.5 2", d2: WAVE(7) + WAVE(12) + WAVE(17), d3: "M6 21V4h12l-2.5 4L18 12H6",
+d4: "M3 12c3-5 9-6 13-2l5-3.5v11L16 14c-4 4-10 3-13-2zM7.5 11v.01", d5: "M3 20h18M7 20V5h4l4 15M15 9h6M16 13h5", d6: "M12 3a5.5 5.5 0 1 0 .01 0zM8.5 13L7 21l5-3 5 3-1.5-8", d7: "M10 3a7 7 0 1 0 .01 0zM15 15l6 6M10 6.5c-1.6 2-2.4 3-2.4 4.2a2.4 2.4 0 0 0 4.8 0c0-1.2-.8-2.2-2.4-4.2z" };
+const GOPEN = new Set(), gHead = (id, k) => { const t = Y(); return `<details class="gsec" name="wsgame" id="${id}"${GOPEN.has(id) ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg><span class="grow"><b>${esc(t[k])}</b> <span class="gds">${esc(t.ds[k])}</span><span class="vh">${esc(t.backG)}</span></span></summary>`; };
+const gIsOn = { "gd-d1": () => !!G1.spot, "gd-d3": () => G3.on, "gd-d4": () => SAL.on, "gd-d5": () => !!G5.st, "gd-d7": () => G7.on };
+function gMark() { if (!gp.classList || !gp.querySelector) return; const d = gp.querySelector(".gsec[open]"); gp.classList.toggle("playing", !!d && !!gIsOn[d.id] && gIsOn[d.id]()); }
+function gFrame(uvs) { const go = () => { const f = window.__shell && window.__shell.follow; if (f && f.frame) try { f.frame(uvs); } catch (e) { /* camera */ } }; if (window.requestAnimationFrame) requestAnimationFrame(go); }
+gp.addEventListener("toggle", (e) => { const d = e.target; if (!d.classList) return; if (d.classList.contains("gmore")) { if (!d.isConnected) return; if (d.open) GMORE.add(d.dataset.k); else GMORE.delete(d.dataset.k); } else gMark(); }, true);
+gp.addEventListener("click", (e) => { const s = e.target.closest && e.target.closest(".gsec > summary"); if (!s) return; const d = s.parentNode; if (!d.open) { gp.querySelectorAll(".gsec[open]").forEach((x) => { x.open = false; }); return; } gStopAll(); G3.msg = G7.msg = ""; if (d.id !== "gd-ride") gRedraw(d.id); });
 function drawG() {
 gbtn.textContent = Y().play;
 if (gp.hidden) return;
-gp.querySelectorAll("details").forEach((d) => { if (d.open) GOPEN.add(d.id); else GOPEN.delete(d.id); });
+gp.querySelectorAll(".gsec").forEach((d) => { if (d.open) GOPEN.add(d.id); else GOPEN.delete(d.id); });
 const t = Y(), bl = $("showbuildings");
 gp.setAttribute("aria-label", t.playT);
-gp.innerHTML = `<div class="panelhead"><h2>${esc(t.playT)}</h2><button type="button" id="gclose">${esc(X().close)}</button></div>
-<div class="row"><button type="button" id="glang" lang="${lang === "en" ? "es" : "en"}">${esc(X().langB)}</button></div><p class="small">${esc(X().offNote)}</p>
-<details id="gd-ride"${GOPEN.has("gd-ride") ? " open" : ""}><summary>${esc(t.ride)}</summary><div class="opts"><button type="button" id="gfly">${esc(t.fly)}</button><button type="button" id="gexp">${esc(t.explore)}</button>${bl ? `<button type="button" id="gbld" aria-pressed="${!!bl.checked}">${esc(t.bld(!!bl.checked))}</button>` : ""}</div><p class="small" id="gridemsg" role="status"></p></details>` +
-GSEC.map(([id, k, html]) => `<details id="${id}"${GOPEN.has(id) ? " open" : ""}><summary>${esc(t[k])}</summary><div class="gbody">${html()}</div></details>`).join("");
+gp.innerHTML = `<div class="panelhead"><h2>${esc(t.play)}</h2><button type="button" id="gclose">${esc(X().close)}</button></div>
+<p class="gintro">${esc(t.playS)}</p>
+${gHead("gd-ride", "ride")}<div class="opts"><button type="button" id="gfly" class="gmain">${esc(t.fly)}</button><button type="button" id="gexp">${esc(t.explore)}</button>${bl ? `<button type="button" id="gbld" aria-pressed="${!!bl.checked}">${esc(t.bld(!!bl.checked))}</button>` : ""}</div><p class="small" id="gridemsg" role="status"></p></details>` +
+GSEC.map(([id, k, html]) => `${gHead(id, k)}<div class="gbody">${html()}</div></details>`).join("") +
+`<div class="row glast"><button type="button" id="glang" lang="${lang === "en" ? "es" : "en"}">${esc(X().langB)}</button></div>`;
 $("gclose").addEventListener("click", () => { openG(false); if (gbtn.focus) gbtn.focus(); });
 $("glang").addEventListener("click", () => { setLang(lang === "en" ? "es" : "en"); const b = $("glang"); if (b && b.focus) b.focus(); });
 $("gfly").addEventListener("click", () => { if (!W.state.leaf) { const m = $("gridemsg"); if (m) m.textContent = t.flyNeed; return; } openG(false); start(); });
 $("gexp").addEventListener("click", () => { openG(false); openX(true); });
 const gb = $("gbld"); if (gb && bl) gb.addEventListener("click", () => { bl.checked = !bl.checked; try { bl.dispatchEvent(new Event("change")); } catch (e) { /* old browser */ } drawG(); });
-for (const [, , , wire] of GSEC) wire();
+for (const [, , , wire] of GSEC) wire(); gMark();
 }
 function gRedraw(id) {
 if (gp.hidden) return; const sec = GSEC.find((s) => s[0] === id); const el = $(id); if (!sec || !el || !el.querySelector) { drawG(); return; }
-const b = el.querySelector(".gbody"); if (!b) { drawG(); return; } b.innerHTML = sec[2](); sec[3]();
+const b = el.querySelector(".gbody"); if (!b) { drawG(); return; } b.innerHTML = sec[2](); sec[3](); gMark();
 }
 LANGF.push(drawG);
 drawG();
 if (dsMode() === "play") openG(true, true);
 W.HOOKS.frame.push((dt) => { raceFrame(dt); plumeFrame(dt); tiltFrame(); salFrame(dt); });
 drawX();
-window.__play = { parseLink, makeLink, restore, buildRoute, camAt, leafAt, groundTop, groundY, start, stop, activeMark, title, sub, markW,
+window.__play = { meshY, parseLink, makeLink, restore, buildRoute, camAt, leafAt, groundTop, groundY, start, stop, activeMark, title, sub, markW,
 get flight() { return F; }, get lang() { return lang; }, set lang(x) { lang = x === "es" ? "es" : "en"; }, setLang, drawX, openX,
 RC, racerFrom, racePos, raceOrder, addRacer, startRace, clearRace, raceFrame,
 WI, DAMS, applyWI, setWI, resetWI, wiOn, DAYS, loadDay, setFlowMode,

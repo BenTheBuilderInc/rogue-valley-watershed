@@ -236,7 +236,7 @@ export async function gameChecks({ key, E, P, api, D, check, assert, words, pts 
 
   check(`${key}: D5 dam operator`, () => {
     const P5 = Gm.damSetup();
-    if (!["rogue", "applegate"].includes(key)) { assert(!P5, "dam operator on a page without its dam"); const h = draw("en"); assert(/plays on the Rogue River and Applegate River pages/.test(h), "no 'not on this page' note"); return "not on this page (note shown)"; }
+    if (!["rogue", "applegate"].includes(key)) { assert(!P5, "dam operator on a page without its dam"); const h = draw("en"); assert(/This game is on two other maps/.test(h), "no 'not on this page' note"); return "not on this page (note shown)"; }
     assert(P5 && P5.cap > 0 && P5.fish > 0 && P5.flood > 0, "setup");
     const Q0 = Float64Array.from(api.state.Q), wi0 = JSON.stringify(P.WI);
     const same = (m) => { for (let i = 0; i < Q0.length; i++) assert(Math.abs(api.state.Q[i] - Q0[i]) <= 1e-9 * Math.max(1, Q0[i]), `${m}: flow ${i} changed`); assert(JSON.stringify(P.WI) === wi0, `${m}: what-if settings changed`); };

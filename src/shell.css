@@ -19,7 +19,7 @@ html[data-lay] #shhelpbtn { min-inline-size: 2.75rem; border-radius: 2rem; font-
 html[data-lay] #shfold { display: none; white-space: nowrap; }
 html[data-lay] #shhelp kbd { font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: .3rem; padding: 0 .4rem; background: #1b2731; }
 html[data-lay] #shhelp dl.facts div { flex-direction: row; }
-html[data-mode="standard"] #shnote { display: block; margin: .4rem 0 0; color: #ffd9a0; }
+html[data-mode="standard"] #shnote { display: block; margin: .8rem 0 0; font-size: .9rem; color: var(--muted); } #shnote p { margin: 0; } #shnote summary { min-block-size: 2.75rem; display: flex; align-items: center; text-decoration: underline; cursor: pointer; }
 html[data-mode="science"] #shsci { display: block; margin-block-start: .6rem; padding-block-start: .5rem; border-block-start: 1px solid var(--line); }
 #shsci h2 { font-size: 1.05rem; margin: 0 0 .2rem; }
 #shsci .shtab { overflow-x: auto; margin-block: .3rem; }
@@ -42,7 +42,7 @@ html[data-lay="sheet"] #app { inset-block-end: var(--shdock); }
 html[data-lay="sheet"] header.top { inset: .4rem .4rem auto .4rem; inline-size: auto; max-inline-size: 34rem; gap: .35rem; }
 html[data-lay="sheet"] header.top > #cardwrap { position: fixed; inset: auto 0 var(--shdock) 0; inline-size: auto; max-block-size: none; padding-block-start: 0; border-radius: .9rem .9rem 0 0; border-inline: 0; border-block-end: 0; z-index: 5; box-shadow: 0 -.4rem 1.2rem rgba(0,0,0,.45); overflow: auto; overscroll-behavior: contain; transition: block-size .18s ease-out; }
 html[data-lay="sheet"] header.top > #cardwrap::before { content: none; }
-html[data-lay="sheet"] #cardwrap[data-snap="peek"] { block-size: min(6.5rem, 30vh); overflow: hidden; }
+html[data-lay="sheet"] #cardwrap[data-snap="peek"] { block-size: min(max(6.5rem, var(--shlow, 0px)), 34vh); overflow: hidden; }
 html[data-lay="sheet"] #cardwrap[data-snap="half"] { block-size: 36vh; }
 html[data-lay="sheet"] #cardwrap[data-snap="full"] { block-size: 86vh; block-size: calc(100dvh - var(--shdock) - 4rem); }
 /* header row of the sheet: the grip and the X share one sticky, opaque row, so card content never runs under the X */
@@ -55,6 +55,11 @@ html[data-lay="sheet"] #panel, html[data-lay="sheet"] #xpanel, html[data-lay="sh
 html[data-lay="sheet"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gpanel:not([hidden]), #gchart:not([hidden]), #tourbox:not([hidden]), #bldcard:not([hidden])) header.top > #cardwrap { display: none !important; }
 
 html[data-lay="sheet"] #gchart, html[data-lay="sheet"] #tourbox { position: fixed; inset: auto 0 var(--shdock) 0; translate: none; inline-size: auto; max-block-size: 60vh; border-radius: .9rem .9rem 0 0; z-index: 6; }
+/* a classroom tour leaves most of the map in view: the text scrolls, Back, Next and Leave stay in reach on one row under it */
+html[data-lay="sheet"] #tourbox { max-block-size: 40vh; padding-block-end: 0; }
+html[data-lay="sheet"] #tourbox p { margin-block: .25rem; font-size: .95rem; line-height: 1.35; }
+html[data-lay] #tourbox > .row:last-child { position: sticky; inset-block-end: 0; display: flex; flex-wrap: nowrap; gap: .4rem; margin: .4rem 0 0; padding: .4rem 0; background: #0e141b; border-block-start: 1px solid var(--line); }
+html[data-lay] #tourbox > .row:last-child button { flex: 1 1 0; min-inline-size: 0; min-block-size: 2.75rem; padding-inline: .3rem; }
 /* the race and plume read-outs would sit under the sheet: on a sheet layout they go just under the folded top card */
 html[data-lay="sheet"] #racehud, html[data-lay="sheet"] #plumehud { position: fixed; inset: calc(var(--shtopS, 9rem) + .3rem) .4rem auto .4rem; inline-size: auto; max-block-size: 28vh; overflow: auto; z-index: 4; }
 html[data-lay="sheet"] #bldcard { position: fixed; inset: auto 0 var(--shdock) 0; inline-size: auto; border-radius: .9rem .9rem 0 0; z-index: 6; }
@@ -69,9 +74,21 @@ html[data-lay="side"] header.top { transition: translate .2s ease-out, visibilit
 html[data-lay="side"][data-fold="1"] header.top { translate: -105% 0; visibility: hidden; }
 html[data-lay="side"][data-fold="1"] #shdock { inline-size: auto; border-radius: 0 .6rem 0 0; border-inline-end: 1px solid var(--line); }
 html[data-lay="side"][data-fold="1"] #shdock .shmodes { flex: none; }
-/* desktop: the map starts beside the side panel; the stream card is the detail panel on the right */
+/* desktop: the map starts beside the side panel; the answer sits in that panel under the address, and the panel scrolls as one */
 html[data-lay="fixed"] #app { inset-inline-start: var(--shw); }
-html[data-lay="fixed"] header.top > #cardwrap { position: fixed; inset: .6rem .6rem auto auto; inline-size: clamp(17rem, 28vw, 25rem); max-block-size: calc(100vh - 1.2rem); overflow: auto; z-index: 3; box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.45); }
+html[data-lay="fixed"] header.top > * { flex: none; }
+html[data-lay="fixed"] header.top > #cardwrap { position: static; flex: none; inset: auto; inline-size: auto; max-inline-size: none; max-block-size: none; overflow: visible; padding: .9rem .4rem .4rem; background: none; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; box-shadow: none; backdrop-filter: none; }
+html[data-lay="fixed"] .shhead { position: static; display: block; float: inline-end; margin: -.4rem -.2rem 0 .4rem; padding: 0; background: none; border: 0; }
+html[data-lay="fixed"] #card .lead b { display: block; font-size: 2.1rem; line-height: 1.15; }
+html[data-lay="fixed"] #card h2 { font-size: 1.2rem; } html[data-lay="fixed"] #card .lead ~ h2 { margin-block-start: 1.1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+html[data-lay="fixed"]:not([data-mode="science"]) #cardwrap:not(.all) #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+html[data-lay="fixed"]:not([data-mode="science"]) #cardwrap:not(.all) #card dl > div:not(.rest, .scirow) { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .1rem; border: 0; padding: 0; }
+html[data-lay="fixed"]:not([data-mode="science"]) #cardwrap:not(.all) #card dl > div:not(.rest) dd { font-size: 1.35rem; font-weight: 700; text-align: start; margin: 0; } html[data-lay="fixed"]:not([data-mode="science"]) #cardwrap:not(.all) #card dl > div:not(.rest) dt { font-size: .85rem; line-height: 1.3; }
+/* with Settings or Explore open the time stays in view above them; a game takes the whole panel */
+html[data-lay="fixed"] body:has(#panel:not([hidden]), #xpanel:not([hidden])) #cardwrap :is(.shhead, #spotbox, #shnote, #shsci, #card > :not(.lead, .leadr)), html[data-lay="fixed"] body:has(#panel:not([hidden]), #xpanel:not([hidden])) #cardwrap:not(:has(.lead)), html[data-lay="fixed"] body:has(#gpanel:not([hidden])) header.top > #cardwrap { display: none !important; }
+/* the card opens short, with the answer, the stream, its flow and speed; "More about this stream" opens the rest. Science view shows it all */
+html[data-lay="fixed"]:not([data-mode="science"]) #cardmore { display: block; inline-size: 100%; min-block-size: 2.75rem; margin-block-start: .6rem; }
+html[data-lay="fixed"]:not([data-mode="science"]) #cardwrap:not(.all) :is(#card .rest, #spotbox, #card > :not(.lead, .leadr, .leadn, .leadw, h2, .sub, .ground, dl, #cardmore)) { display: none; }
 /* desktop: Settings (and play.js Explore) fill the side panel under the search, so the map in the middle stays clear */
 html[data-lay="fixed"] #panel, html[data-lay="fixed"] #xpanel, html[data-lay="fixed"] #gpanel { position: fixed; inset: var(--shtop, 9rem) auto var(--shdock) 0; inline-size: var(--shw); max-block-size: none; translate: none; border-radius: 0; border-inline: 0; border-block-end: 0; z-index: 4; box-shadow: none; backdrop-filter: none; background: #0e141b; }
 html[data-lay="fixed"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gpanel:not([hidden])) header.top { inset-block-end: auto; block-size: var(--shtop, 9rem); }   /* the search part scrolls by itself */
@@ -92,7 +109,7 @@ html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child { fl
 html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child :is(#arealine, #nav) { display: none; }
 html[data-lay="sheet"] header.top:has(> #addrbar.folded) > .box:first-child h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { html[data-lay] header.top, html[data-lay] #cardwrap { transition: none !important; } }
-@media print { #shdock, #shtip, #shhelp, #shground, #shstripshow { display: none !important; } }
+@media print { #shdock, #shtip, #shhelp, #shground, #shstripshow, #shfollow, #shtaphint { display: none !important; } }
 /* 2.9.0 (12 12 26) phone test fixes, shell.js. F1 Settings tabs (#settabs, built by shell.js): one scrolling row that stays at the top of the panel */
 html[data-lay] #settabs { display: flex; gap: .25rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; margin: .2rem 0 .6rem; padding-block-end: .1rem; border-block-end: 1px solid var(--line); position: sticky; inset-block-start: -.6rem; z-index: 1; background: #0e141b; }
 html[data-lay="sheet"] #settabs { inset-block-start: var(--shtabs, 2.75rem); }
@@ -106,7 +123,7 @@ html[data-lay] .tabpanel[hidden] { display: none; }
 #shstripshow { display: none; }
 html[data-lay="sheet"][data-shpanend] #strip { display: none; }
 html[data-lay="sheet"][data-shpanend] body.hasleaf:not(:has(#cardwrap:not([hidden]))) #shstripshow { display: block; position: fixed; inset: auto auto calc(var(--shdock) + .6rem) .5rem; z-index: 3; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 2rem; box-shadow: 0 .3rem 1rem rgba(0,0,0,.45); }
-/* F5: the ground height of the last map tap, in a box over the map. Sheet: just under the top row (under the sheet when it is
+/* F5: the ground height of a map tap outside the watershed line (inside it, the height is on the stream card), in a box over the map. Sheet: just under the top row (under the sheet when it is
    pulled up). Side and fixed: top left of the map, beside the side panel. Play keeps its own read-outs there. */
 #shground { display: none; }
 html[data-lay] #shground:not([hidden]) { display: flex; align-items: flex-start; gap: .5rem; border-color: var(--accent); position: fixed; z-index: 3; max-inline-size: 30rem; box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.45); }
@@ -122,8 +139,53 @@ html[data-lay] #shground p { margin: 0 0 .2rem; }
 html[data-lay] #shground .shground-main { font-size: 1.15rem; }
 html[data-lay] #shground .shground-main b { color: var(--accent); }
 html[data-lay] #shground button { flex: none; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+/* 2.10.0 follow the leaf: two buttons at the bottom left of the free part of the map (shell.js sets the place, above the card,
+   strip and dock). Gone while flying, in Play, and while a tour or building card is there; on a sheet layout also under Settings, Explore and a chart. */
+#shfollow { display: none; }
+html[data-lay] #shfollow:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4rem; position: fixed; z-index: 2; pointer-events: none; }
+html[data-lay] #shfollow a { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; background: var(--panel); border: 1px solid var(--line); }
+html[data-lay] #shfollow a[hidden], html[data-lay] #shfollow button[hidden] { display: none; }
+/* the line at a smaller map's edge sits on a row of its own above the buttons */
+html[data-lay] #shfollow #shjoin:not([hidden]) { flex: 0 0 100%; margin: 0; }
+html[data-lay] #shfollow #shjoin span { display: inline-block; padding: .35rem .8rem; border-radius: 1rem; background: rgba(8,12,17,.86); color: #fff; font-weight: 600; }
+html[data-lay] #shfollow a:hover { text-decoration: underline; }
+html[data-lay] #shfollow button, html[data-lay] #shfollow a { pointer-events: auto; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 2rem; box-shadow: 0 .2rem .7rem rgba(0,0,0,.45); }
+html[data-lay="sheet"] #shfollow :is(button, a) { font-size: .82rem; padding-inline: .65rem; }          /* both on one row of a phone, so the map keeps its room */
+/* the whole trip is the main step, so it is the gold button; Follow shows it is on by its check mark and a light edge */
+html[data-lay] #shfollow :is(#shwholetrip, #shtrip) { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+html[data-lay] #shfollow #shfollowleaf[aria-pressed="true"] { background: #1b2731; color: var(--text); border-color: var(--text); font-weight: inherit; }
+html[data-lay] #shfollow button[aria-pressed="true"]::before { content: "\2713"; margin-inline-end: .35rem; }
+html[data-lay][data-mode="play"] #shfollow, html[data-lay] body.flying #shfollow, html[data-lay] body:has(#tourbox:not([hidden]), #bldcard:not([hidden])) #shfollow { display: none; }
+html[data-lay="sheet"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gchart:not([hidden])) #shfollow { display: none; }
+#shcolors, #shnorth { display: none; }
+html[data-lay] #shnorth:not([hidden]) { display: block; position: fixed; z-index: 3; inline-size: 40px; block-size: 40px; border-radius: 50%; background: rgba(16,24,32,.82); box-shadow: 0 .15rem .5rem rgba(0,0,0,.4); pointer-events: none; }
+#shnorth path { fill: #fff; } #shnorth text { fill: #fff; font: 700 13px/1 system-ui, sans-serif; } #shnorth svg { display: block; }
+html[data-lay] #shcolors:not([hidden]) { display: block; position: fixed; z-index: 2; min-block-size: 2.75rem; min-inline-size: 2.75rem; padding-inline: .9rem; border-radius: 2rem; box-shadow: 0 .2rem .7rem rgba(0,0,0,.45); }
+html[data-lay][data-mode="play"] #shcolors, html[data-lay] body.flying #shcolors { display: none; }
+html[data-lay="sheet"] body:has(#panel:not([hidden]), #xpanel:not([hidden]), #gchart:not([hidden])) #shcolors { display: none; }
+/* 2.10.0 the "tap the map" hint (phones and upright tablets, gone after the first leaf) and the color key in the help box */
+#shtaphint { display: none; }
+html[data-lay="sheet"]:not([data-mode="play"]) body:not(.hasleaf):not(.flying):not(:has(#panel:not([hidden]), #xpanel:not([hidden]), #gchart:not([hidden]), #tourbox:not([hidden]), #cardwrap:not([hidden]))) #shtaphint { display: block; position: fixed; inset: auto 0 calc(var(--shdock) + 1rem); margin: 0 auto; inline-size: fit-content; max-inline-size: calc(100vw - 2rem); padding: .6rem 1rem; border-radius: 2rem; background: rgba(8,12,17,.88); border: 1px solid var(--line); font-weight: 600; pointer-events: none; z-index: 2; }
+#shhelp .shkey { list-style: none; margin: .3rem 0; padding: 0; display: grid; gap: .45rem; } #shhelp .shkey li { display: flex; gap: .7rem; align-items: center; }
+#shhelp .sw { flex: none; inline-size: 2.4rem; block-size: .3rem; border-radius: .15rem; } #shhelp .sw.fill { block-size: .9rem; }
 /* F5 peak labels (#labels): the triangle, not the middle of the label, sits on the summit */
+html[data-lay] .lbl.o { color: #fff; font-weight: 700; translate: -50% 18px; }          /* where the whole trip ends (engine.js markTrip) */
 html[data-lay] .lbl.pk { color: #fff3dc; font-weight: 600; text-align: center; line-height: 1.15; translate: -50% -.45rem; }
 html[data-lay] .lbl.pk::before { content: "\25B2"; display: block; font-size: .7rem; color: #ffd9a0; }
 html[data-lay] .lbl.pk .pkel { display: block; font-size: .72rem; font-weight: 400; color: #ffe2aa; }
-
+/* a game being played on a phone: the title and address step aside, so the map has the screen above the game */
+html[data-lay="sheet"] body:has(#gpanel.playing:not([hidden])) header.top { display: none; }
+/* 2.10.0 menus: "Colors" is a compact legend over the map; "?" is the help */
+#shhelp.legend { inline-size: min(22rem, calc(100vw - 1.2rem)); max-block-size: calc(100dvh - 2rem); margin: 4rem .6rem auto auto; padding: 1rem; } #shhelp.legend::backdrop { background: rgba(0,0,0,.25); }
+#shhelp .dlghead h2 { margin: 0; font-size: 1.25rem; } #shhelp p { margin-block: .5rem; line-height: 1.45; } #shsources { border-block-start: 1px solid var(--line); margin-block-start: .8rem; }
+#shhelp summary::after, #shsources > summary::after { content: ""; inline-size: .5rem; block-size: .5rem; margin-inline: auto .4rem; border: solid var(--muted); border-width: 2px 2px 0 0; rotate: 135deg; } :is(#shhelp, #shsources) summary { list-style: none; } #shhelp details[open] > summary::after, #shsources[open] > summary::after { rotate: -45deg; }
+#shlayers { inline-size: 100%; min-block-size: 2.75rem; margin-block-start: .8rem; }
+html[data-lay="sheet"] #shhelp.legend { inline-size: 100%; max-inline-size: none; max-block-size: 60dvh; margin: auto 0 var(--shdock); border-inline: 0; border-radius: .9rem .9rem 0 0; }
+/* Settings: layers are plain rows in columns, the links stand one to a line, and the title with Close stays in view */
+#panel fieldset .radios { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0 .6rem; } #panel #overlays { grid-template-columns: 1fr; }
+#panel fieldset .check { border: 0; padding-inline: 0; gap: .6rem; } #panel .check input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; accent-color: var(--accent); }
+#panel .aboutlinks { list-style: none; margin: 0; padding: 0; } #panel .aboutlinks a { display: flex; align-items: center; min-block-size: 2.75rem; border-block-end: 1px solid var(--line); }
+html:is([data-lay="side"], [data-lay="fixed"]) #panel > .panelhead { position: sticky; inset-block-start: calc(-.6rem - 3px); z-index: 2; margin: -.6rem -.6rem 0; padding: .5rem .6rem; background: #0e141b; }
+html:is([data-lay="side"], [data-lay="fixed"]) #panel > #settabs { inset-block-start: calc(3.1rem - 4px); margin-block-start: 0; }
+/* the row of maps on a phone fades at its end, a sign that it goes on */
+html[data-lay="sheet"] #nav { padding-inline-end: 2.5rem; mask-image: linear-gradient(to right, #000 calc(100% - 2.75rem), transparent); }

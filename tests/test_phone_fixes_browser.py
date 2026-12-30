@@ -3,7 +3,7 @@
     py -3.11 test_phone_fixes_browser.py [--keys rogue,bear,...] [--shots <folder>] [--full rogue]
 
 Serves the project folder on a local http port and opens each page at 390x844 (touch, phone) and 1440x900 (mouse).
-For every page: load and one map tap (screenshots "<key> <size> 1 load.png" and "2 tap.png"), the ground-height box shows
+For every page: load and one map tap (screenshots "<key> <size> 1 load.png" and "2 tap.png"), the ground height on the card shows
 m and ft, no page errors. For the --full pages (default rogue) also:
   F1 Settings has 4 tabs, Map is one tap away and shows the layers; arrow keys move between tabs.
   F2 (390 only) a drag sends a half sheet to peek while the finger is down, the strip hides when it ends and the map grows;
@@ -26,8 +26,8 @@ PAGES = {"rogue": "Watershed Rogue River 11 29 26.html", "bear": "Watershed Bear
 SIZES = [(390, 844, True), (1440, 900, False)]
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from overlay import Overlay as Quiet
 
 
 def serve():
@@ -48,6 +48,11 @@ ONSCREEN = """() => { const W = window.__shed, v = new THREE.Vector3(); let n = 
   return on / n; }"""
 
 
+# 2.10.0: after a drop the map follows the leaf, so the view is no longer the opening one these older checks were written for. This
+# stops the following and puts the opening view back; the following itself is tested in test_six_fixes_browser.py.
+HOLD = """() => { const W = window.__shed, v = window.__v0; window.__shell.follow.stop(); W.controls.enableDamping = false; W.controls.update(); W.controls.enableDamping = true; W.controls.target.fromArray(v[0]); W.camera.position.fromArray(v[1]); W.controls.update(); }"""
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--keys", default=",".join(PAGES)); ap.add_argument("--shots", default=os.path.join(ROOT, "checks 12 12 26"))
     ap.add_argument("--full", default="rogue"); a = ap.parse_args()
@@ -61,7 +66,7 @@ def main():
 
     with sync_playwright() as pw:
         ch = os.environ.get("PW_CHANNEL", "msedge") or None
-        br = pw.chromium.launch(channel=ch, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        br = pw.chromium.launch(channel=ch, args=[] if os.environ.get("WS_GPU") else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])   # WS_GPU=1: draw on the graphics card
 
         def open_page(key, w, h, coarse, hash_=""):
             ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=coarse, is_mobile=coarse and w < 600, device_scale_factor=2 if w < 600 else 1)
@@ -70,7 +75,7 @@ def main():
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(base + urllib.parse.quote(PAGES[key]) + hash_, wait_until="load", timeout=120000)
             pg.wait_for_function("() => window.__shed && window.__shed.HOOKS && window.__shell && window.__shell.shell", timeout=60000)
-            pg.wait_for_timeout(1500)
+            pg.wait_for_timeout(1500); pg.evaluate("() => { const W = window.__shed; window.__v0 = [W.controls.target.toArray(), W.camera.position.toArray()]; }")
             return ctx, pg, errs
 
         def tap(pg, x, y, coarse):
@@ -101,8 +106,9 @@ def main():
                 pg.wait_for_timeout(400)
                 s = pg.evaluate(ST); g = pg.evaluate("() => window.__ground || null")
                 pg.screenshot(path=os.path.join(a.shots, f"{tag} 2 tap.png"))
-                check(f"{tag}: tap shows the ground box in m and ft", s["ground"] and " m (" in s["groundText"] and " ft)" in s["groundText"], s["groundText"][:160])
-                res[tag] = {"ground": g, "groundText": s["groundText"]}
+                gl = pg.evaluate("() => (document.querySelector('#card #groundline') || {}).textContent || ''")          # 2.10.0: the height is a line on the card, with no box over the map
+                check(f"{tag}: tap shows the ground height in ft and m on the card, and no box", not s["ground"] and " ft (" in gl and " m)" in gl, gl[:160])
+                res[tag] = {"ground": g, "groundText": gl}
                 if key in a.full.split(","):
                     full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, a.shots)
                 check(f"{tag}: no page errors", not errs, "; ".join(errs)[:300])
@@ -134,6 +140,7 @@ def main():
 
 def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
     shot = lambda n: pg.screenshot(path=os.path.join(shots, f"{tag} {n}.png"))
+    pg.evaluate(HOLD); pg.wait_for_timeout(900)
     # ---- labels: no two visible map labels overlap (2.9.0), at the opening view ----
     lo = pg.evaluate("""() => { const e = [...document.querySelectorAll('#labels .lbl')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => [x.textContent, x.getBoundingClientRect(), x.classList.contains('pk')]); const o = [];
       for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) { const a = e[i][1], b = e[j][1]; if (a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) o.push(e[i][0] + ' / ' + e[j][0]); }
@@ -141,7 +148,11 @@ def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
     check(f"{tag}: no map labels overlap, peaks shown", not lo["over"] and len(lo["peaks"]) >= 1, json.dumps(lo, ensure_ascii=False)[:400])
     # ---- F5: a USGS reading that lands after the map moved does not reopen the box ----
     late = pg.evaluate("""async () => { const of = window.fetch; let go; window.fetch = (u, o) => String(u).includes('epqs') ? new Promise((r) => { go = () => r(new Response('{"value": "1234"}')); }) : of(u, o);
-      const m = document.getElementById('map'), r = m.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2 + 60, ev = (t) => m.dispatchEvent(new PointerEvent(t, { pointerId: 77, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+      const m = document.getElementById('map'), r = m.getBoundingClientRect(), W = window.__shed, v = new THREE.Vector3(); let x = 0, y = 0, bd = 1e9;
+      // 2.10.0: the box shows only outside the red line, so press the spot out there nearest the middle of the map
+      for (let i = 1; i < 60; i++) for (let j = 1; j < 60; j++) { const u = i / 60, q = j / 60; if ([[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1]].some(([a, b]) => W.insideBoundary(u + a / 40, q + b / 40))) continue; v.set((u - .5) * W.D.wkm, W.heightUV(u, q) / 1000 * W.D.vex, (q - .5) * W.D.hkm).project(W.camera);
+        const X = r.left + (v.x + 1) / 2 * r.width, Y = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(X - r.left - r.width / 2, Y - r.top - r.height / 2); if (X > r.left + 5 && X < r.right - 5 && Y > r.top + 5 && Y < r.bottom - 5 && d < bd) { bd = d; x = X; y = Y; } }
+      const ev = (t) => m.dispatchEvent(new PointerEvent(t, { pointerId: 77, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
       const cap = m.setPointerCapture, rel = m.releasePointerCapture; m.setPointerCapture = m.releasePointerCapture = () => {};   // a made-up pointer can't be captured
        ev('pointerdown'); ev('pointerup'); m.setPointerCapture = cap; m.releasePointerCapture = rel;
       const b = document.getElementById('shground'), shown = !b.hidden, asked = !!go; window.__pan.start(); window.__pan.clear(); if (go) go();
@@ -151,6 +162,7 @@ def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
     sr = pg.evaluate("""async () => { const w = window.__shed, b = document.getElementById('shground'); b.hidden = false; await new Promise((r) => setTimeout(r, 700));
       w.dropLeaf(0.5, 0.5, 'Search test'); await new Promise((r) => setTimeout(r, 50)); return b.hidden; }""")
     check(f"{tag}: F5 a leaf that did not come from a tap closes the box", sr is True, json.dumps(sr))
+    pg.evaluate(HOLD)
     # ---- F4 strip names ----
     sl = pg.evaluate("() => window.__stripLabels || null")
     ok = bool(sl) and all(b[0] >= a_[1] + 10 for a_, b in zip(sl["names"], sl["names"][1:])) and all(n[1] <= sl["dist"][0] - 10 for n in sl["names"])
@@ -173,7 +185,7 @@ def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
     cx, cy = map_center(pg)
     if coarse:
         # ---- F2 boxes out of the way (sheet layout) ----
-        tap(pg, cx, cy + 60, coarse); pg.wait_for_timeout(500)
+        tap(pg, cx, cy + 60, coarse); pg.wait_for_timeout(500); pg.evaluate(HOLD)
         pg.evaluate("() => window.__shell.setSnap('half')"); pg.wait_for_timeout(300)
         s0 = pg.evaluate(ST)
         mid = {}
@@ -197,7 +209,7 @@ def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
         check(f"{tag}: F2 with no card, 'Elevation graph' shows after a drag", not s3["strip"] and s3["stripShow"], json.dumps([s3["strip"], s3["stripShow"]]))
         pg.click("#shstripshow"); pg.wait_for_timeout(300); s4 = pg.evaluate(ST); shot("6b strip shown again")
         check(f"{tag}: F2 'Elevation graph' brings the strip back", s4["strip"] and not s4["stripShow"], json.dumps([s4["strip"], s4["stripShow"]]))
-        s5a = pg.evaluate(ST); tap(pg, cx, cy + 60, coarse); s5 = pg.evaluate(ST)
+        s5a = pg.evaluate(ST); tap(pg, cx, cy + 60, coarse); s5 = pg.evaluate(ST); pg.evaluate(HOLD)
         check(f"{tag}: F2 a plain tap does not start the move state", not s5["pan"] and s5["strip"], json.dumps([s5["pan"], s5["strip"]]))
         # real one-finger touch drag (CDP): the map turns with the finger
         cdp = pg.context.new_cdp_session(pg)
@@ -235,14 +247,16 @@ def full(pg, tag, w, h, coarse, check, res, drag, tap, map_center, shots):
           const v = new THREE.Vector3((uv[0] - .5) * W.D.wkm, W.heightUV(uv[0], uv[1]) / 1000 * W.D.vex, (uv[1] - .5) * W.D.hkm).project(W.camera);
           return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }""")
         pg.evaluate("() => { const c = document.getElementById('cardclose'); if (c) c.click(); }")
+        pg.evaluate("() => { window.__ground = null; }")          # a late USGS answer for the spot tapped before must not be read as this one
         tap(pg, xy[0], xy[1], coarse)
-        try: pg.wait_for_function("() => window.__ground && window.__ground.epqs != null", timeout=15000)
+        try: pg.wait_for_function("() => window.__ground && window.__ground.epqs != null", timeout=45000)
         except Exception: pass
         g = pg.evaluate("() => window.__ground"); shot("11 summit tap")
         res[tag + " McLoughlin"] = g
         e = g and g.get("epqs")
         check(f"{tag}: F5 Mt. McLoughlin summit tap reads 2,870 to 2,895 m (USGS 3DEP 1 m)", bool(e) and 2870 <= e <= 2895, json.dumps(g))
-        check(f"{tag}: F5 the box names the McLoughlin summit height", "Mt. McLoughlin summit: 2,893 m (9,493 ft, NGS)" in pg.evaluate(ST)["groundText"], pg.evaluate(ST)["groundText"][:200])
+        gl = pg.evaluate("() => (document.querySelector('#card #groundline') || {}).textContent || ''")
+        check(f"{tag}: F5 the card's height line names the McLoughlin summit height", "Mt. McLoughlin summit: 9,493 ft (2,893 m, NGS)" in gl, gl[:200])
 
 
 if __name__ == "__main__":

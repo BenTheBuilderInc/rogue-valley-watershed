@@ -9,7 +9,7 @@ Serves the project folder on a local http port (so play.js and buildings load), 
 768x1024 (tablet, touch): starts open, pill hidden; search + Enter folds (input blurred, focus on the pill, form, leaf lines
 and address card hidden; on these sheet layouts the chips and title hide and the top is one row under 14% of a 390x844
 screen; the card opens at peek with the map above it); the pill reopens (form, chips, address card back, input focused,
-aria-expanded true); a list pick folds; a plain map tap does not fold; a mouse drag folds; a two-finger pinch folds; Use my
+aria-expanded true); a list pick folds; a plain map tap folds on the phone and does not fold on the tablet; a mouse drag folds; a two-finger pinch folds; Use my
 location (Medford) folds; "/" reopens; a tap outside the watershed reopens the card with its message (no keyboard); with
 play.js blocked the fold still works. --block-shell: the page without shell.js/shell.css: the pill stays hidden, a search
 still drops a leaf and shows the card, nothing folds.
@@ -23,8 +23,8 @@ SIZES = [("phone", 390, 844), ("tablet", 768, 1024)]
 MEDFORD = {"latitude": 42.3265, "longitude": -122.8756}
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from overlay import Overlay as Quiet
 
 
 def serve():
@@ -65,7 +65,7 @@ def main():
         log.append(("ok  " if cond else "FAIL") + f" {name} {detail}"); print(log[-1])
         if not cond: fails.append(name)
     with sync_playwright() as pw:
-        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        br = pw.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None, args=[] if os.environ.get("WS_GPU") else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for key in a.keys.split(","):
             url = base + urllib.parse.quote(PAGES[key])
             for label, w, h in SIZES:
@@ -113,12 +113,17 @@ def main():
                             pg.locator("#results button").first.tap(); pg.wait_for_timeout(1000); st = pg.evaluate(STATE)
                             check(f"{tag}: list pick folds", st["fold"] and not st["qFocused"], json.dumps(st))
                         else: check(f"{tag}: list has results for 'Medf'", False)
-                        # 4. a plain map tap drops a leaf but does not fold
+                        # 4. a plain map tap drops a leaf: on a phone it folds the card (2.10.0, so the map stays in view), on a tablet it does not
                         pg.tap("#addrpill"); pg.wait_for_timeout(200)
                         pg.evaluate("() => document.activeElement && document.activeElement.blur()")
                         cx, cy = int(w * 0.75), int(h * 0.45)          # right of the left column (tablet), above the bottom sheet (phone)
                         pg.touchscreen.tap(cx, cy); pg.wait_for_timeout(500); st = pg.evaluate(STATE)
-                        check(f"{tag}: plain map tap does not fold", not st["fold"] and st["form"], json.dumps(st))
+                        if w < 600:
+                            check(f"{tag}: a map tap that drops a leaf folds the card, and the pill says so", st["fold"] and not st["form"] and st["pill"].startswith("Tapped spot") and pg.evaluate("() => !!window.__shed.state.leaf"), json.dumps(st))
+                            pg.tap("#addrpill"); pg.wait_for_timeout(300); st = pg.evaluate(STATE)
+                            clock = pg.evaluate("() => { const e = document.getElementById('leafclock'); return !!e && /River time/.test(e.innerText) && e.getBoundingClientRect().height > 0; }")
+                            check(f"{tag}: the pill brings back the leaf status and river time", not st["fold"] and st["form"] and bool(st["status"]) and clock, json.dumps([st, clock]))
+                        else: check(f"{tag}: plain map tap does not fold", not st["fold"] and st["form"], json.dumps(st))
                         # 5. map drag (mouse) folds
                         pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + 40, cy + 10, steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
                         st = pg.evaluate(STATE); check(f"{tag}: map drag folds", st["fold"], json.dumps(st))
@@ -130,6 +135,20 @@ def main():
                         for k in range(1, 6): touch("touchMove", [(cx - 30 - 12 * k, cy), (cx + 30 + 12 * k, cy)])
                         touch("touchEnd", []); pg.wait_for_timeout(300)
                         st = pg.evaluate(STATE); check(f"{tag}: pinch folds", st["fold"], json.dumps(st))
+                        # 6b. a leaf message that lands at the moment the fingers lift does not open the card again (2.10.0; forced here, by chance before)
+                        pg.tap("#addrpill"); pg.wait_for_timeout(200)
+                        pg.evaluate("() => addEventListener('pointerup', () => { document.getElementById('leafstatus').textContent = 'Leaf message at that moment ' + performance.now(); }, { once: true })")
+                        touch("touchStart", [(cx - 30, cy), (cx + 30, cy)])
+                        for k in range(1, 6): touch("touchMove", [(cx - 30 - 12 * k, cy), (cx + 30 + 12 * k, cy)])
+                        touch("touchEnd", []); pg.wait_for_timeout(300)
+                        st = pg.evaluate(STATE); check(f"{tag}: pinch stays folded when a leaf message lands as the fingers lift", st["fold"], json.dumps(st))
+                        # 6c. the same when one finger stays still in the pinch
+                        pg.tap("#addrpill"); pg.wait_for_timeout(200)
+                        pg.evaluate("() => document.getElementById('map').addEventListener('pointerup', () => { document.getElementById('leafstatus').textContent = 'Leaf message at that moment ' + performance.now(); }, { once: true })")
+                        touch("touchStart", [(cx - 30, cy), (cx + 30, cy)])
+                        for k in range(1, 6): touch("touchMove", [(cx - 30, cy), (cx + 30 + 12 * k, cy)])
+                        touch("touchEnd", []); pg.wait_for_timeout(300)
+                        st = pg.evaluate(STATE); check(f"{tag}: and when one finger stayed still", st["fold"], json.dumps(st))
                         # 7. Use my location (Medford)
                         pg.tap("#addrpill"); pg.wait_for_timeout(200); pg.tap("#locate"); pg.wait_for_timeout(2000)
                         st = pg.evaluate(STATE); check(f"{tag}: Use my location folds", st["fold"] and st["addrinfo"] == 0 and "location" in (st["pill"] or "").lower(), json.dumps(st))

@@ -6,7 +6,7 @@ python make_archive.py"""
 import zipfile, datetime, json, hashlib
 from common import ROOT, DATA, SHEDS
 
-VERSION = "2.9.0"
+VERSION = "2.10.0"
 SMALL = ["conditions.json", "floods.json", "climate.json", "validation.json", "calibration.json", "timing.json", "nwps.json",
          "feed_status.json", "boating.json", "normals.json", "flow_test.json", "owrd_gauges.json", "streamstats_check.json", "peaks_historic.json", "accuracy_log.csv"] + [f"rights_{k}.json" for k in SHEDS] + [f"ref_{n}.json" for n in ("norwest", "streamcat", "gauge_stats", "intakes", "glossary")]
 
@@ -20,6 +20,7 @@ if __name__ == "__main__":
     # v2.7: the side files the pages load next to them: play.js (flythrough, Explore, buildings) and the building tiles
     files += [ROOT / "play.js"] + sorted((ROOT / "buildings").glob("*/*.json"))
     files += [ROOT / "shell.js", ROOT / "shell.css"]      # v2.8: layouts and views (Standard, Science, Play)
+    files += [ROOT / f for f in ("home.json", "home-wide.webp", "home-phone.webp")]      # v2.10: start page
     manifest = []
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:

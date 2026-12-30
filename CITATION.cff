@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use these watershed pages, their code or their processed data, please cite them as below, and also cite the underlying data sources listed on the methods page and in THIRD_PARTY_NOTICES.md."
 title: "Rogue Valley watershed leaf simulator"
-version: "2.9.0"
-date-released: "2026-12-28"
+version: "2.10.0"
+date-released: "2026-12-30"
 type: software
 authors:
   - name: "Ben The Builder Inc"
@@ -11,10 +11,6 @@ authors:
     country: "US"
     website: "https://benthebuilderinc.com"
     email: "office@benthebuilderinc.com"
-# If Ben wants named people as authors too (gives ORCID credit), add them here, for example:
-#  - given-names: "Benyamin"
-#    family-names: "Treiger"
-#    orcid: "https://orcid.org/0000-0000-0000-0000"
 contact:
   - name: "Ben The Builder Inc"
     email: "office@benthebuilderinc.com"
