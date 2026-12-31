@@ -2,6 +2,16 @@
 
 Version history is on the methods page. Below, each rebuild (by hand or the weekly task) adds a dated entry.
 
+## 2026-12-31, version 2.10.1 (by hand)
+A failed outside service never reads as an all-clear. The fault was in 2.9.0 and 2.10.0 too.
+- Every outside answer goes through one strict reader: an error inside a 200 answer, an answer that can't be read, no answer in 25 seconds (StreamStats 120) and a missing field all count as no answer. The spot report then says "This service isn't answering right now, so there is no answer for this spot." with a link to the source. Only a valid, empty answer says "none". `extras.js` (`jget`, `feats`, `attrs`, `none`), `engine.js` (`usgsItems`, `loadConditions`).
+- Water rights and drinking water ask several layers: when one fails, the line says the list may be missing some, or that there is no answer.
+- FEMA: with no zone at the spot, FEMA's list of mapped areas (layer 0) is asked too, so "no digital flood map" and "a map without a zone" are two different lines.
+- BLM: "Private land" only for the code PVT; no record or an unknown code says the map names no manager.
+- Gauges, snow and reservoirs: "USGS isn't answering right now" and "NRCS isn't answering right now" instead of "No reading in the last 3 days" and "no reading" when the service failed.
+- NOAA National Water Model line: left out when its flow is more than 5 times this page's or less than a fifth.
+- New check: `tests/test_services_browser.py`.
+
 ## 2026-12-30, version 2.10.0 (by hand)
 Visitor fixes, a closer first view, and new menus and side panels.
 - Time first: a dropped leaf's card opens with "Your water reaches the Pacific in about ..." and the estimate range, rounded from the last travel-time row of the same card. Stream order is now a row. `engine.js` (`leadHTML`, `showCard`).

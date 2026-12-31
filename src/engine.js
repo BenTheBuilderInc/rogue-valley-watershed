@@ -1007,7 +1007,8 @@
   async function usgsItems(col, q, signal) {
     const r = await fetch(`${WDAPI}/${col}/items?f=json&limit=50000&${q}`, { signal });
     if (!r.ok) throw new Error(`USGS ${col} ${r.status}`);
-    return ((await r.json()).features || []).map((f) => f.properties);
+    const j = await r.json(); if (!j || j.error || !Array.isArray(j.features)) throw new Error(`USGS ${col}: unreadable answer`);          // 2.10.1: an error inside a normal answer is not "no readings"
+    return j.features.map((f) => f.properties);
   }
   const usgsIds = (ids) => ids.map((i) => "USGS-" + i).join(",");
   // latest reading per gauge for one parameter: { id: { v, at } }, the newest when a gauge has more than one sensor
@@ -1039,7 +1040,8 @@
     const jobs = [];
     if (awdb.length) jobs.push(fetch(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${awdb.map((s) => s.id).join(",")}` +
       `&elements=WTEQ,SNWD,PREC,RESC&duration=DAILY&beginDate=${ymd(new Date(Date.now() - 8 * 864e5))}&endDate=${ymd(new Date())}&centralTendencyType=MEDIAN&returnFlags=false`, { signal: ctl.signal })
-      .then((r) => r.json()).then((j) => {
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
+        if (!Array.isArray(j) || j.some((st) => !st.stationTriplet || !Array.isArray(st.data))) throw new Error("unreadable answer");
         for (const st of j) {
           const o = {};
           for (const el of st.data || []) {
@@ -1063,7 +1065,7 @@
     clearTimeout(to); renderCond();
   }
   function condText(s) {
-    const o = condVals[s.id] || {};
+    const o = condVals[s.id] || {}, down = state.condOk === false && !s.src, DOWN = "NRCS isn't answering right now";          // 2.10.1
     if (s.usable) {
       const r = o.RESC; const rows = [];
       const medLabel = s.src === "owrd" ? "median for this date, OWRD record since 2012," : "1991 to 2020 median for this date";
@@ -1072,7 +1074,7 @@
         rows.push(`${UN.af(r.v)}, ${pctOf(r.v, s.usable)} of ${s.src === "owrd" ? "full" : "usable capacity"} (${UN.afs(s.usable)})`,
           med ? `${pctOf(r.v, med)} of the ${medLabel} (${UN.afs(med)})` : "No median for this date");
         if (r.snap) rows.push(`Snapshot from ${new Date(r.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}, not live`);
-      } else rows.push("No storage reading in the last 4 days");
+      } else rows.push(down ? DOWN : "No storage reading in the last 4 days");
       if (o.LVL) {       // independent USGS lake level
         const lm = s.lvlMed ? medFor({ med: s.lvlMed }, new Date()) : null; const dft = lm ? o.LVL.v - lm : null;
         rows.push(`Lake level ${UN.ft(o.LVL.v, 1)} (USGS ${s.usgs})` + (lm ? `, ${UN.ft(Math.abs(dft), 1)} ${dft < 0 ? "below" : "above"} the 1991 to 2020 median for this date (${UN.ft(lm, 1)})` : ""));
@@ -1081,7 +1083,7 @@
     }
     const w = o.WTEQ, sd = o.SNWD, p = o.PREC; const rows = [];
     if (w) rows.push(`Snow water (how deep the water would be if the snow melted) ${UN.inch(w.v)}` + (w.m ? `, ${pctOf(w.v, w.m)} of median (${UN.inch(w.m)})` : w.v === 0 ? "" : ", no median for this date"));
-    else rows.push("Snow water: no reading");
+    else rows.push(down ? DOWN : "Snow water: no reading");
     if (sd) rows.push(`Snow depth ${UN.inch(sd.v, 0)}`);
     if (p) rows.push(`Precipitation since Oct 1: ${UN.inch(p.v)}` + (p.m ? `, ${pctOf(p.v, p.m)} of median (${UN.inch(p.m)})` : ""));
     return { short: w ? `${UN.inch(w.v)} snow water` : sd ? `${UN.inch(sd.v, 0)} snow` : "no reading", date: (w || sd || p || {}).date, rows };
@@ -1569,7 +1571,7 @@
     $("gaugecount").textContent = `${D.gauges.length}`;
     box.innerHTML = gs.map(({ g }) => {
       const q = state.live[g.id], at = state.liveAt[g.id], p50 = g.p50 ? g.p50[doy()] : 0;
-      const now_ = q > 0 ? `${esc(UN.q(q))} at ${esc(fmtWhen(at))}` + (p50 > 0 ? `, ${Math.round(100 * q / p50)}% of the daily median for this date (${esc(UN.q(p50))})` : "") : state.past ? "No daily mean that day" : state.liveTried ? "No reading in the last 3 days" : "Loading...";
+      const now_ = q > 0 ? `${esc(UN.q(q))} at ${esc(fmtWhen(at))}` + (p50 > 0 ? `, ${Math.round(100 * q / p50)}% of the daily median for this date (${esc(UN.q(p50))})` : "") : state.past ? "No daily mean that day" : state.liveTried ? (state.liveErr ? "USGS isn't answering right now" : "No reading in the last 3 days") : "Loading...";
       const mo = state.mode === "live" ? state.month : state.mode, nm = g.n && g.n[mo] > 0 ? g.n[mo] : 0;
       return `<li>${A(LINK.usgs(g.id), g.name)} <span class="small">USGS ${esc(g.id)}${g.inShed ? "" : ", outside the watershed line"}</span><br>${now_}<br><span class="small">Typical ${esc(MONTHS[mo - 1])}: ${nm ? `${esc(UN.q(nm))} (${esc(g.nw || "1991-2020")} mean at this gauge; NHDPlus EROM 1971-2000: ${esc(UN.q(g.q[mo]))})` : `${esc(UN.q(g.q[mo]))} (NHDPlus EROM at this gauge)`}</span></li>`;
     }).join("") + (D.bi && D.bi.length ? `<li><b>Records only, not live:</b> on streams under 100 km² with no gauge upstream, normal flow is corrected from the 1991-2020 records (or shorter recent ones) of the nearest of these small-stream gauges: ${D.bi.map((s) => { const [src, id, nm] = s.split("|"); return A(src === "OWRD" ? LINK.owrd(id) : LINK.usgs(id), `${src} ${id}`) + " " + esc(nm); }).join("; ")}. OWRD gauges cannot be read live by a web page.</li>` : "");
@@ -1587,8 +1589,8 @@
       const main = D.gauges[S.g[D.milestones[0].seg]] || D.gauges[0];
       const at = state.liveAt[main.id] || Object.values(state.liveAt)[0];
       if (at) state.liveTime = at.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      state.liveOk = Object.keys(state.live).length > 0;
-    } catch (e) { state.liveOk = false; }
+      state.liveOk = Object.keys(state.live).length > 0; state.liveErr = false;
+    } catch (e) { state.liveOk = false; state.liveErr = true; }
     clearTimeout(to); state.liveTried = true; refresh();
   }
 

@@ -10,8 +10,16 @@
   const [X0, Y0, X1, Y1] = D.bbox;
   const now = () => new Date();
   const when = (d) => W.fmtWhen(d instanceof Date ? d : new Date(d));
-  const jget = (url, opt) => fetch(url, opt).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  // 2.10.1: an error can come inside a normal (200) answer. That, an answer that can't be read, no answer in time and a missing field all
+  // throw here, so the caller says the service isn't answering. Only a valid, empty answer may say "none".
   const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+  const WAIT = 25000, bad = () => { throw new Error("unreadable answer"); };
+  const jget = (url, opt, ms) => timeout(fetch(url, opt).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((j) => { if (!j || typeof j !== "object" || j.error || j.errors) bad(); return j; }), ms || WAIT);
+  const feats = (j) => (Array.isArray(j.features) ? j.features : bad());
+  const alertsOf = (j) => { const fs = feats(j); if (fs.some((f) => !f || !f.properties || !f.properties.event || !f.properties.areaDesc)) bad(); return fs; };
+  // the attributes of each feature of a map-service answer; every one must carry the named fields
+  const attrs = (j, ...need) => feats(j).map((f) => { const a = f && f.attributes; if (!a || need.some((k) => !(k in a))) bad(); return a; });
   const srcLine = (html) => `<span class="small">Source: ${html}</span>`;
   // counties each watershed touches (1% of its area or more; checked against Census TIGERweb county lines Dec 1, 2026)
   const COUNTIES = { rogue: ["Jackson", "Josephine", "Curry", "Klamath", "Douglas"], bear: ["Jackson"], ashland: ["Jackson"], wagner: ["Jackson"],
@@ -58,12 +66,13 @@
     const n = 2 ** z, tx = (lon) => (lon + 180) / 360 * n, ty = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2 * n;
     const ax = Math.floor(tx(X0)), bx = Math.floor(tx(X1)), ay = Math.floor(ty(Y1)), by = Math.floor(ty(Y0));
     const mos = document.createElement("canvas"); mos.width = (bx - ax + 1) * 256; mos.height = (by - ay + 1) * 256; const mc = mos.getContext("2d");
-    const jobs = [];
+    const jobs = []; let got = 0;
     for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) jobs.push(new Promise((ok) => {
-      const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { mc.drawImage(im, (x - ax) * 256, (y - ay) * 256); ok(); }; im.onerror = ok;
+      const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { mc.drawImage(im, (x - ax) * 256, (y - ay) * 256); got++; ok(); }; im.onerror = ok;
       im.src = `https://tiles.macrostrat.org/carto/${z}/${x}/${y}.png`;
     }));
     return Promise.all(jobs).then(() => {
+      if (!got) bad();
       const out = document.createElement("canvas"); out.width = texW; out.height = texH; const oc = out.getContext("2d");
       const sx0 = (tx(X0) - ax) * 256, sx1 = (tx(X1) - ax) * 256; const step = 4;
       for (let r = 0; r < texH; r += step) {
@@ -101,7 +110,7 @@
   const NW = {};             // USGS id -> NWPS gauge
   // NOAA gauge ids were matched to USGS ids at build time (NOAA's own usgsId field); the page asks for each gauge's record
   const nwps = Promise.all(D.gauges.filter((g) => g.lid).map((g) => jget(`https://api.water.noaa.gov/nwps/v1/gauges/${g.lid}`)
-    .then((d) => { NW[g.id] = { lid: g.lid, status: d.status, pedts: d.pedts, detail: d }; }).catch(() => {})));
+    .then((d) => { if (d.status && typeof d.status === "object") NW[g.id] = { lid: g.lid, status: d.status, pedts: d.pedts, detail: d }; }).catch(() => {})));
   const CAT = { no_flooding: "below flood stage", action: "at action stage (near flooding)", minor: "MINOR FLOODING", moderate: "MODERATE FLOODING", major: "MAJOR FLOODING", not_defined: "no flood stage set", obs_not_current: "reading not current", out_of_service: "out of service" };
   function nwsLine(id) {
     const n = NW[id]; if (!n) return "";
@@ -115,14 +124,14 @@
   }
   function loadAlerts() {
     jget("https://api.weather.gov/alerts/active?area=OR,CA").then((j) => {
-      const fs = (j.features || []).filter((f) => COUNTIES.some((c) => (f.properties.areaDesc || "").includes(c)) && (f.properties.areaDesc || "").match(/OR|Jackson|Josephine|Curry|Klamath|Douglas|Siskiyou|Del Norte/));
+      const fs = alertsOf(j).filter((f) => COUNTIES.some((c) => (f.properties.areaDesc || "").includes(c)) && (f.properties.areaDesc || "").match(/OR|Jackson|Josephine|Curry|Klamath|Douglas|Siskiyou|Del Norte/));
       const box = $("alerts");
       const water = fs.filter((f) => /Flood|Hydrologic|Rain|Winter|Storm|Snow|Fire|Heat|Wind/i.test(f.properties.event));
       box.innerHTML = water.length ? `<ul class="stations">${water.map((f) => `<li><strong>${esc(f.properties.event)}</strong> <span class="small">${esc(f.properties.areaDesc)}</span><br>${esc(f.properties.headline || "")}<br>${srcLine(`${A(f.properties["@id"] || f.id, "National Weather Service")}, issued ${esc(when(f.properties.sent))}, until ${esc(when(f.properties.ends || f.properties.expires))}`)}</li>`).join("")}</ul>`
         : `<p class="small">No flood, storm, winter, fire or heat alerts for ${esc(COUNTIES.join(", "))} ${COUNTIES.length > 1 ? "counties" : "County"} right now. Source: ${A("https://www.weather.gov/mfr/", "National Weather Service, Medford")}, checked ${esc(when(now()))}.</p>`;
       const flood = water.find((f) => /Flood/i.test(f.properties.event));
       $("alertbar").hidden = !flood; if (flood) $("alertbar").innerHTML = `<strong>${esc(flood.properties.event)}</strong>: ${esc(flood.properties.headline || "")} ${A(flood.properties["@id"] || flood.id, "Details")}`;
-    }).catch(() => { $("alerts").innerHTML = `<p class="small">Weather alerts could not be loaded right now.</p>`; });
+    }).catch(() => { $("alerts").innerHTML = `<p class="small">The weather alert service isn't answering right now. ${srcLine(A("https://www.weather.gov/mfr/", "National Weather Service, Medford"))}</p>`; });
   }
   loadAlerts();
 
@@ -231,7 +240,7 @@
     const url = (a, b) => `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/forecasts?stationTriplets=${FCP.map((s) => s + ":OR:USGS").join(",")}&beginPublicationDate=${a}&endPublicationDate=${b}`;
     const box = $("forecasts"); if (!FCP.length) { box.textContent = ""; return; }
     const show = (j, label) => {
-      const rows = [];
+      const rows = []; if (!Array.isArray(j) || j.some((st) => !st || !Array.isArray(st.data))) bad();
       for (const st of j) {
         const fs = (st.data || []).filter((d) => d.elementCode === "SRVO" && d.forecastValues && d.forecastValues["50"] != null);
         if (!fs.length) continue;
@@ -248,7 +257,7 @@
       return jget(url(`${wy - 1}-10-01`, `${wy}-09-30`)).then((k) => {
         box.innerHTML = `<p class="small">NRCS issues water supply forecasts January to June. None yet for water year ${wy + 1}; the last ones (water year ${wy}) are shown for reference.</p>` + show(k, "");
       });
-    }).catch(() => { box.innerHTML = `<p class="small">NRCS forecasts could not be loaded right now.</p>`; });
+    }).catch(() => { box.innerHTML = `<p class="small">The NRCS forecast service isn't answering right now. ${srcLine(A("https://www.nrcs.usda.gov/resources/data-and-reports/snow-and-water-interactive-map", "NRCS water supply forecasts"))}</p>`; });
   }
   loadForecasts();
 
@@ -349,21 +358,21 @@
     const step = (t) => { if (my === seq) put("ss", "Flow statistics at your stream (USGS StreamStats)", `<p class="small">${esc(t)}</p>`); };
     try {
       step("Outlining the land that drains to the stream at your spot (1 of 3)...");
-      const d = await (await fetch(`${SSV}/ss-delineate/v1/delineate/sshydro/OR?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`)).json();
+      const d = await jget(`${SSV}/ss-delineate/v1/delineate/sshydro/OR?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`, undefined, 120000);
       step("Measuring that land: area, slope, rain, temperature, soils (2 of 3)...");
-      const bc = await (await fetch(`${SSV}/ss-hydro/v1/basin-characteristics/calculate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) })).json();
+      const bc = await jget(`${SSV}/ss-hydro/v1/basin-characteristics/calculate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }, 120000);
       const P = {}; for (const x of bc) P[x.code] = x.value;
       const geom = d.bcrequest.wsresp.featurecollection[0].find((x) => x.name === "globalwatershed").feature.features[0].geometry;
       step("Running the regression equations (3 of 3)...");
-      const rr = (await (await fetch(`${SSV}/nssservices/regions/OR/regressionregions/bylocation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(geom) })).json()).filter((r) => r.percentWeight > 0);
+      const rr = (await jget(`${SSV}/nssservices/regions/OR/regressionregions/bylocation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(geom) }, 120000)).filter((r) => r.percentWeight > 0);
       const codes = rr.map((r) => r.code).join(",");
-      const sc = await (await fetch(`${SSV}/nssservices/regions/OR/scenarios?regressionregions=${codes}&statisticgroups=2,4,5,16`)).json();
+      const sc = await jget(`${SSV}/nssservices/regions/OR/scenarios?regressionregions=${codes}&statisticgroups=2,4,5,16`, undefined, 120000);
       const out = [];
       for (const s of sc) for (const reg of s.regressionRegions) {
         const r = rr.find((x) => x.code === reg.code); reg.percentWeight = r ? r.percentWeight : 0;
         for (const p of reg.parameters) { p.value = P[p.code]; if (p.limits && p.value != null && (p.value < p.limits.min || p.value > p.limits.max)) out.push({ reg: reg.code, t: `${p.name} ${p.value} ${p.unitType ? p.unitType.abbr : ""} is outside the range its equation was built on (${p.limits.min} to ${p.limits.max}), so that estimate is less certain` }); }
       }
-      const est = await (await fetch(`${SSV}/nssservices/regions/OR/scenarios/estimate?regressionregions=${codes}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sc) })).json();
+      const est = await jget(`${SSV}/nssservices/regions/OR/scenarios/estimate?regressionregions=${codes}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sc) }, 120000);
       if (my !== seq) return;
       const R_ = {}, used = new Set();
       for (const s of est) {
@@ -402,30 +411,36 @@
     if (D.intakes && D.intakes.length) put("spill", "Spill planning: when and how strong at the intakes downstream", SPILL_INTRO);
     $("spotwrap").hidden = false; $("spotmore").innerHTML = `<p class="small">Looking up flood zone, geology, soil, land cover, drinking water, water rights, wells and the land that drains to this spot...</p>`;
     const ok = (f) => (...a) => { if (my === seq) f(...a); };
+    const none = (k, title, src) => ok(() => put(k, title, `<p>This service isn't answering right now, so there is no answer for this spot.</p>${srcLine(src)}`));
     const P = `${lon.toFixed(6)},${lat.toFixed(6)}`;
+    const NWSA = A(`https://forecast.weather.gov/MapClick.php?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, "National Weather Service");
     const pq = (base, extra) => `${base}/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&returnGeometry=false&f=json${extra}`;
     // NWS alerts at the spot
     jget(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`).then(ok((j) => {
-      const fs = j.features || [];
+      const fs = alertsOf(j);
       put("alerts", "Weather alerts here", fs.length ? fs.map((f) => `<p><strong>${esc(f.properties.event)}</strong>: ${esc(f.properties.headline || "")}</p>`).join("") + srcLine(`${A("https://www.weather.gov/mfr/", "National Weather Service")}, checked ${esc(when(now()))}`)
         : `<p>None right now.</p>${srcLine(`National Weather Service, checked ${esc(when(now()))}`)}`);
-    })).catch(() => {});
+    })).catch(none("alerts", "Weather alerts here", NWSA));
     // landslide susceptibility class at the spot
     jget(`https://gis.dogami.oregon.gov/arcgis/rest/services/Public/SLIDO42_DetailedLSSus/MapServer/identify?geometry=${P}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent=${X0},${Y0},${X1},${Y1}&imageDisplay=800,600,96&returnGeometry=false&f=json`).then(ok((j) => {
-      const r = (j.results || []).map((x) => ({ n: x.layerName, d: x.attributes["Raster.Description"] || x.attributes["Class"] || x.attributes["Pixel Value"] })).filter((x) => x.d);
+      if (!Array.isArray(j.results)) bad();
+      const r = j.results.map((x) => ({ n: x.layerName, d: x.attributes["Raster.Description"] || x.attributes["Class"] || x.attributes["Pixel Value"] })).filter((x) => x.d);
+      if (j.results.length && !r.length) bad();
       if (r.length) put("lsus", "Landslide susceptibility", `<p>${r.map((x) => `${esc(x.n.replace("Statewide Landslide Susceptibility Overview Map", "Statewide overview"))}: <strong>${esc(x.d)}</strong>`).join("; ")}.</p>${srcLine(`${A("https://www.oregongeology.org/slido/", "DOGAMI")}, live. Susceptibility is the chance ground could slide, not a forecast`)}`);
-    })).catch(() => {});
+    })).catch(none("lsus", "Landslide susceptibility", A("https://www.oregongeology.org/slido/", "DOGAMI")));
     // wetlands within 150 m
     jget(`https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&distance=150&units=esriSRUnit_Meter&outFields=ATTRIBUTE,WETLAND_TYPE,ACRES&returnGeometry=false&f=json&resultRecordCount=6`).then(ok((j) => {
-      const fs = (j.features || []).map((f) => f.attributes);
+      const fs = attrs(j, "ATTRIBUTE", "WETLAND_TYPE", "ACRES");
       put("wet", "Wetlands within 150 m", fs.length ? `<p>${fs.map((a) => `${esc(a.WETLAND_TYPE)} (${esc(a.ATTRIBUTE)}, ${esc((Math.round(a.ACRES * 10) / 10).toString())} acres)`).join("; ")}.</p>${srcLine(`${A("https://www.fws.gov/program/national-wetlands-inventory", "USFWS National Wetlands Inventory")}, live. Mapped from aerial photos; not a legal wetland determination`)}` : `<p>No mapped wetland within 150 m.</p>${srcLine("USFWS National Wetlands Inventory, live")}`);
-    })).catch(() => {});
+    })).catch(none("wet", "Wetlands within 150 m", A("https://www.fws.gov/program/national-wetlands-inventory/wetlands-mapper", "USFWS National Wetlands Inventory")));
     // land manager
     jget(`https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/MapServer/1/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&outFields=ADMIN_AGENCY_CODE,ADMIN_UNIT_NAME,ADMIN_UNIT_TYPE&returnGeometry=false&f=json`).then(ok((j) => {
-      const a = ((j.features || [])[0] || {}).attributes;
-      const pvt = !a || /^(PVT|PRIVATE|UND|UNK)/i.test(a.ADMIN_AGENCY_CODE || "") || /^PVT/i.test(a.ADMIN_UNIT_NAME || "");
-      put("land", "Land manager", `<p>${pvt ? "Private land (or not managed by a federal or state agency)." : `${esc(a.ADMIN_UNIT_NAME || a.ADMIN_AGENCY_CODE)}${a.ADMIN_UNIT_TYPE && a.ADMIN_UNIT_TYPE !== a.ADMIN_UNIT_NAME ? ` (${esc(a.ADMIN_UNIT_TYPE)})` : ""}.`}</p>${srcLine(`${A("https://www.blm.gov/services/geospatial", "BLM Surface Management Agency")}, live. Shows who manages the surface, not who owns minerals or water`)}`);
-    })).catch(() => {});
+      // the map marks private land itself (code PVT), so no record and an unknown code are not private land
+      const a = attrs(j, "ADMIN_AGENCY_CODE")[0], unk = !a || /^(UND|UNK)/i.test(a.ADMIN_AGENCY_CODE || "");
+      if (a && !a.ADMIN_AGENCY_CODE) bad();
+      const pvt = !unk && (/^(PVT|PRIVATE)/i.test(a.ADMIN_AGENCY_CODE) || /^PVT/i.test(a.ADMIN_UNIT_NAME || ""));
+      put("land", "Land manager", `<p>${unk ? "The BLM map names no manager for this spot." : pvt ? "Private land (or not managed by a federal or state agency)." : `${esc(a.ADMIN_UNIT_NAME || a.ADMIN_AGENCY_CODE)}${a.ADMIN_UNIT_TYPE && a.ADMIN_UNIT_TYPE !== a.ADMIN_UNIT_NAME ? ` (${esc(a.ADMIN_UNIT_TYPE)})` : ""}.`}</p>${srcLine(`${A("https://www.blm.gov/services/geospatial", "BLM Surface Management Agency")}, live. Shows who manages the surface, not who owns minerals or water`)}`);
+    })).catch(none("land", "Land manager", A("https://www.blm.gov/services/geospatial", "BLM Surface Management Agency")));
     // water quality samples within about 3 km (Water Quality Portal: DEQ, USGS and others)
     waterSamples(lon, lat, ok);
     // nearest boating access
@@ -447,64 +462,74 @@
     if (cl) put("clim", "Climate normals", `<p>Precipitation ${esc(mmIn(cl.p))} a year (rain and snow water); mean temperature ${esc(degC(cl.t))}.</p>${srcLine(`${A("https://prism.oregonstate.edu/normals/", "PRISM 1991 to 2020 normals")} (PRISM Climate Group, Oregon State University), 4 km cells, pulled Nov 30, 2026`)}`);
     // DEQ water quality status of the stream at or near the spot
     jget(`https://arcgis.deq.state.or.us/arcgis/rest/services/WQ/WQ_Assessment_2018_2020/MapServer/3/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&distance=300&units=esriSRUnit_Meter&outFields=AU_Name,AU_Status,Category_5_parameters,Category_4A_parameters,Impaired_Uses,TMDLs,year_last_assessed&returnGeometry=false&f=json&resultRecordCount=5`).then(ok((j) => {
-      const fs = (j.features || []).map((f) => f.attributes);
+      const fs = attrs(j, "AU_Name", "AU_Status", "Category_5_parameters", "Category_4A_parameters");
       put("wq", "Water quality (streams within 300 m)", fs.length ? fs.slice(0, 3).map((a) => `<p><strong>${esc(a.AU_Name || "Stream")}</strong>: ${esc(a.AU_Status || "status n/a")}.${a.Category_5_parameters ? ` Impaired, no cleanup plan yet: ${esc(a.Category_5_parameters)}.` : ""}${a.Category_4A_parameters ? ` Impaired, cleanup plan (TMDL) in place: ${esc(a.Category_4A_parameters)}.` : ""}${a.Impaired_Uses ? ` Uses affected: ${esc(a.Impaired_Uses)}.` : ""}</p>`).join("") + srcLine(`${A("https://www.oregon.gov/deq/wq/Pages/epaApprovedIR.aspx", "Oregon DEQ 2018/2020 Integrated Report")}, live`)
         : `<p>No assessed stream within 300 m.</p>${srcLine("Oregon DEQ Integrated Report, live")}`);
-    })).catch(() => {});
-    // FEMA flood zone
-    jget(pq("https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28", "&outFields=FLD_ZONE,ZONE_SUBTY,SFHA_TF,STATIC_BFE,DFIRM_ID")).then(ok((j) => {
-      const a = (j.features || [])[0]; const z = a && a.attributes;
-      const txt = !z ? "Not in a mapped FEMA flood zone (or no FEMA map here)." :
-        `Zone ${esc(z.FLD_ZONE)}${z.ZONE_SUBTY ? ` (${esc(z.ZONE_SUBTY.toLowerCase())})` : ""}. ` + (z.SFHA_TF === "T" ? "<strong>In the 1% annual chance (100-year) floodplain.</strong>" : z.FLD_ZONE === "X" ? "Outside the 100-year floodplain." : "") + (z.STATIC_BFE > 0 ? ` Base flood elevation ${esc(W.UN.ft(z.STATIC_BFE))}.` : "");
-      put("flood", "FEMA flood zone", `<p>${txt}</p>${srcLine(`${A(`https://msc.fema.gov/portal/search?AddressQuery=${lat.toFixed(5)}%2C${lon.toFixed(5)}`, "FEMA National Flood Hazard Layer")}${z ? `, map ${esc(z.DFIRM_ID)}` : ""}, live. The official map, not a forecast.`)}`);
-    })).catch(ok(() => put("flood", "FEMA flood zone", `<p class="small">FEMA could not be reached right now.</p>`)));
+    })).catch(none("wq", "Water quality (streams within 300 m)", A("https://www.oregon.gov/deq/wq/Pages/epaApprovedIR.aspx", "Oregon DEQ 2018/2020 Integrated Report")));
+    // FEMA flood zone. No zone at the spot can mean two things, so FEMA's own list of mapped areas (layer 0) is asked then
+    const FEMA = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer", FA = A(`https://msc.fema.gov/portal/search?AddressQuery=${lat.toFixed(5)}%2C${lon.toFixed(5)}`, "FEMA National Flood Hazard Layer");
+    jget(pq(`${FEMA}/28`, "&outFields=FLD_ZONE,ZONE_SUBTY,SFHA_TF,STATIC_BFE,DFIRM_ID")).then(async (j) => {
+      const z = attrs(j, "FLD_ZONE", "SFHA_TF")[0]; if (z && (!z.FLD_ZONE || !/^[TFU]$/.test(z.SFHA_TF))) bad();
+      const mapped = z ? true : await jget(pq(`${FEMA}/0`, "&outFields=STUDY_ID")).then((k) => attrs(k, "STUDY_ID").length > 0).catch(() => null);
+      ok(() => {
+        const txt = !z ? (mapped ? "FEMA has a digital flood map here, but it gives no zone for this spot." : mapped === false ? "FEMA has no digital flood map for this spot, so its flood zone is unknown here." :
+          "FEMA gives no flood zone for this spot. Whether FEMA has mapped it could not be checked, because that service isn't answering right now.") :
+          `Zone ${esc(z.FLD_ZONE)}${z.ZONE_SUBTY ? ` (${esc(z.ZONE_SUBTY.toLowerCase())})` : ""}. ` + (z.SFHA_TF === "T" ? "<strong>In the 1% annual chance (100-year) floodplain.</strong>" : z.FLD_ZONE === "X" && z.SFHA_TF === "F" ? "Outside the 100-year floodplain." : "") + (z.STATIC_BFE > 0 ? ` Base flood elevation ${esc(W.UN.ft(z.STATIC_BFE))}.` : "");
+        put("flood", "FEMA flood zone", `<p>${txt}</p>${srcLine(`${FA}${z ? `, map ${esc(z.DFIRM_ID)}` : ""}, live. The official map, not a forecast.`)}`);
+      })();
+    }).catch(none("flood", "FEMA flood zone", FA));
     // geology
     jget(`https://macrostrat.org/api/v2/geologic_units/map?lat=${lat.toFixed(5)}&lng=${lon.toFixed(5)}&scale=large`).then(ok((j) => {
-      const d = ((j.success || {}).data || [])[0];
+      if (!j.success || !Array.isArray(j.success.data)) bad();
+      const d = j.success.data[0]; if (j.success.data.length && !(d && d.name)) bad();
       put("geology", "Geology", d ? `<p><strong>${esc(d.name)}</strong>${d.b_int_name ? `, ${esc(d.t_int_name && d.t_int_name !== d.b_int_name ? `${d.b_int_name} to ${d.t_int_name}` : d.b_int_name)}` : ""}${d.b_age ? ` (${esc(Math.round(d.b_age * 10) / 10)} to ${esc(Math.round(d.t_age * 10) / 10)} million years)` : ""}.</p>${d.lith ? `<p class="small">${esc(d.lith)}</p>` : ""}${d.descrip ? `<p class="small">${esc(d.descrip.slice(0, 320))}${d.descrip.length > 320 ? "..." : ""}</p>` : ""}${srcLine(`${A(`https://macrostrat.org/map/loc/${lon.toFixed(4)}/${lat.toFixed(4)}`, "Macrostrat")} (CC-BY 4.0), map source ${esc(d.source_id)}, live`)}` : `<p>No mapped unit returned.</p>`);
-    })).catch(() => {});
+    })).catch(none("geology", "Geology", A(`https://macrostrat.org/map/loc/${lon.toFixed(4)}/${lat.toFixed(4)}`, "Macrostrat")));
     // landslides
     jget(pq("https://gis.dogami.oregon.gov/arcgis/rest/services/Public/SLIDO_Inventory/MapServer/11", "&outFields=TYPE_MOVE,MOVE_CLASS,AGE,CONFIDENCE,NAME,DATE_MOVE,DESCRIPTION,MAP_UNIT_L,REF_ID_COD&spatialRel=esriSpatialRelIntersects")).then(ok((j) => {
-      const a = (j.features || [])[0]; const z = a && a.attributes;
+      const z = attrs(j, "TYPE_MOVE", "DESCRIPTION")[0];
       const fan = z && /fan/i.test(z.DESCRIPTION || "");
       const what = !z ? "Not inside a mapped landslide deposit or debris fan. Mapping is incomplete in places." :
         fan ? `<strong>On a mapped fan</strong>${z.MAP_UNIT_L ? ` (map unit ${esc(z.MAP_UNIT_L)})` : ""}: ground built up by past debris flows and floods off the hills. Fans can carry debris flows in intense storms or after fires.` :
         `<strong>Inside a mapped landslide deposit</strong>${z.TYPE_MOVE || z.MOVE_CLASS ? `: ${esc(String(z.TYPE_MOVE || z.MOVE_CLASS).toLowerCase())}` : ""}${z.DESCRIPTION ? ` (${esc(z.DESCRIPTION)})` : ""}${z.AGE ? `, age ${esc(z.AGE)}` : ""}${z.CONFIDENCE ? `, confidence ${esc(z.CONFIDENCE)}` : ""}.`;
       put("slides", "Landslides and debris fans", `<p>${what}</p>${srcLine(`${A("https://www.oregongeology.org/slido/", "DOGAMI SLIDO")} deposits layer${z && z.REF_ID_COD ? `, mapped in ${esc(z.REF_ID_COD)}` : ""}, live`)}`);
-    })).catch(() => {});
+    })).catch(none("slides", "Landslides and debris fans", A("https://www.oregongeology.org/slido/", "DOGAMI SLIDO")));
     // soil (dominant component of the map unit)
     const sql = `SELECT TOP 1 mu.muname, mu.farmlndcl, c.compname, c.comppct_r, c.hydgrp, c.drainagecl, c.slope_r FROM mapunit mu INNER JOIN component c ON c.mukey = mu.mukey INNER JOIN SDA_Get_Mukey_from_intersection_with_WktWgs84('point(${lon.toFixed(6)} ${lat.toFixed(6)})') k ON mu.mukey = k.mukey ORDER BY c.comppct_r DESC`;
     jget("https://SDMDataAccess.sc.egov.usda.gov/Tabular/post.rest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: sql, format: "JSON" }) }).then(ok((j) => {
-      const r = (j.Table || [])[0];
+      if (Array.isArray(j) || (!Array.isArray(j.Table) && Object.keys(j).length)) bad();          // {} is this service's answer for "no rows"
+      const r = (j.Table || [])[0]; if ((j.Table || []).length && !(Array.isArray(r) && r.length >= 7 && r[0])) bad();
       if (r && r[4]) { PAVE.hsg = String(r[4]).split("/").pop().trim().charAt(0); paveRender(); }
       put("soil", "Soil", r ? `<p><strong>${esc(r[0])}</strong>. Main component ${esc(r[2])} (${esc(r[3])}%). Hydrologic soil group ${esc(r[4] || "n/a")} (A drains fastest, D slowest); ${esc((r[5] || "drainage n/a").toLowerCase())}. ${esc(r[1] || "")}.</p>${srcLine(`${A("https://websoilsurvey.nrcs.usda.gov/", "NRCS SSURGO")} via Soil Data Access, live`)}` : `<p>No soil survey data here.</p>`);
-    })).catch(() => {});
+    })).catch(none("soil", "Soil", A("https://websoilsurvey.nrcs.usda.gov/", "NRCS Web Soil Survey")));
     // land cover
     const d = 0.0006;
-    nlcdImage(lon - d, lat - d, lon + d, lat + d, 3, 3).then(ok((im) => { const k = 4 * 4; const c = nlcdClass(im.data[k], im.data[k + 1], im.data[k + 2]);
-      put("nlcd", "Land cover", `<p>${c ? esc(c[1]) : "Not classified"}.</p>${srcLine(`${A("https://www.mrlc.gov/data", "MRLC NLCD 2021")} (30 m cells), live`)}`); })).catch(() => {});
+    timeout(nlcdImage(lon - d, lat - d, lon + d, lat + d, 3, 3), WAIT).then(ok((im) => { const k = 4 * 4; const c = nlcdClass(im.data[k], im.data[k + 1], im.data[k + 2]);
+      put("nlcd", "Land cover", `<p>${c ? esc(c[1]) : "Not classified"}.</p>${srcLine(`${A("https://www.mrlc.gov/data", "MRLC NLCD 2021")} (30 m cells), live`)}`); })).catch(none("nlcd", "Land cover", A("https://www.mrlc.gov/data", "MRLC NLCD 2021")));
     // drinking water source areas
-    Promise.all([7, 6].map((L) => jget(pq(`https://arcgis.deq.state.or.us/arcgis/rest/services/DEQ_Services/DrinkingWaterSourceAreas/MapServer/${L}`, "&outFields=PWS_Name,Src_label,SDWIS_link")).catch(() => ({ features: [] })))).then(ok(([sw, gw]) => {
-      const fs = (sw.features || []).map((f) => ["surface water", f.attributes]).concat((gw.features || []).map((f) => ["groundwater", f.attributes]));
-      put("dw", "Drinking water", fs.length ? `<p>This spot drains to the public water supply of: ${fs.slice(0, 8).map(([t, a]) => `${a.SDWIS_link ? A(a.SDWIS_link, a.PWS_Name) : esc(a.PWS_Name)} (${esc(t)}${a.Src_label ? `, ${esc(a.Src_label)}` : ""})`).join("; ")}${fs.length > 8 ? `; and ${fs.length - 8} more` : ""}.</p>${srcLine(`${A("https://www.oregon.gov/deq/wq/programs/Pages/DWP-Maps.aspx", "Oregon DEQ drinking water source areas")}, live`)}`
+    const PART = `<p class="small">Part of this service isn't answering right now, so this list may be missing some.</p>`;
+    Promise.all([7, 6].map((L) => jget(pq(`https://arcgis.deq.state.or.us/arcgis/rest/services/DEQ_Services/DrinkingWaterSourceAreas/MapServer/${L}`, "&outFields=PWS_Name,Src_label,SDWIS_link")).then((j) => attrs(j, "PWS_Name")).catch(() => null))).then(ok(([sw, gw]) => {
+      const fs = (sw || []).map((a) => ["surface water", a]).concat((gw || []).map((a) => ["groundwater", a])), part = !sw || !gw;
+      if (part && !fs.length) bad();
+      put("dw", "Drinking water", fs.length ? `<p>This spot drains to the public water supply of: ${fs.slice(0, 8).map(([t, a]) => `${a.SDWIS_link ? A(a.SDWIS_link, a.PWS_Name) : esc(a.PWS_Name)} (${esc(t)}${a.Src_label ? `, ${esc(a.Src_label)}` : ""})`).join("; ")}${fs.length > 8 ? `; and ${fs.length - 8} more` : ""}.</p>${part ? PART : ""}${srcLine(`${A("https://www.oregon.gov/deq/wq/programs/Pages/DWP-Maps.aspx", "Oregon DEQ drinking water source areas")}, live`)}`
         : `<p>Not inside a mapped public drinking water source area.</p>${srcLine("Oregon DEQ, live")}`);
-    }));
+    })).catch(none("dw", "Drinking water", A("https://www.oregon.gov/deq/wq/programs/Pages/DWP-Maps.aspx", "Oregon DEQ drinking water source areas")));
     // water rights within 400 m
-    const rq = (L) => jget(`https://gis.wrd.state.or.us/server/rest/services/dynamic/PODs_By_Source_WGS84/MapServer/${L}/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&distance=400&units=esriSRUnit_Meter&outFields=use_code_description,rate_cfs,acre_feet,priority_date,source,wris_link,wr_type,pod_display_short&returnGeometry=false&f=json&resultRecordCount=50`).catch(() => ({ features: [] }));
+    const rq = (L) => jget(`https://gis.wrd.state.or.us/server/rest/services/dynamic/PODs_By_Source_WGS84/MapServer/${L}/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&distance=400&units=esriSRUnit_Meter&outFields=use_code_description,rate_cfs,acre_feet,priority_date,source,wris_link,wr_type,pod_display_short&returnGeometry=false&f=json&resultRecordCount=50`).then((j) => attrs(j, "priority_date", "use_code_description")).catch(() => null);
     Promise.all([0, 2, 3, 4].map(rq)).then(ok((rs) => {
-      const all = rs.flatMap((r) => (r.features || []).map((f) => f.attributes)).sort((a, b) => (a.priority_date || 0) - (b.priority_date || 0));
+      const part = rs.some((r) => !r); if (part && !rs.some((r) => r && r.length)) bad();
+      const all = rs.flatMap((r) => r || []).sort((a, b) => (a.priority_date || 0) - (b.priority_date || 0));
       const yr = (t) => (t === null || t === undefined ? "n/a" : new Date(t).getUTCFullYear());
-      put("rights", "Water rights within 400 m", all.length ? `<p>${all.length} point${all.length > 1 ? "s" : ""} of diversion. Oldest first:</p><ul class="stations">${all.slice(0, 6).map((a) => `<li>${A(a.wris_link, "Right " + (a.pod_display_short || "").trim())}: ${esc((a.use_code_description || "").toLowerCase())}, from ${esc((a.source || "").toLowerCase())}${a.rate_cfs ? `, ${esc(W.UN.q(a.rate_cfs))}` : ""}${a.acre_feet ? `, ${esc(W.UN.afs(a.acre_feet))}` : ""}, priority ${esc(yr(a.priority_date))}</li>`).join("")}</ul>${all.length > 6 ? `<p class="small">${all.length - 6} more in the OWRD water rights system.</p>` : ""}${srcLine(`${A("https://apps.wrd.state.or.us/apps/wr/wrinfo/", "OWRD water rights")}, live. Older priority dates are served first in a shortage.`)}`
+      put("rights", "Water rights within 400 m", all.length ? `<p>${all.length} point${all.length > 1 ? "s" : ""} of diversion. Oldest first:</p><ul class="stations">${all.slice(0, 6).map((a) => `<li>${A(a.wris_link, "Right " + (a.pod_display_short || "").trim())}: ${esc((a.use_code_description || "").toLowerCase())}, from ${esc((a.source || "").toLowerCase())}${a.rate_cfs ? `, ${esc(W.UN.q(a.rate_cfs))}` : ""}${a.acre_feet ? `, ${esc(W.UN.afs(a.acre_feet))}` : ""}, priority ${esc(yr(a.priority_date))}</li>`).join("")}</ul>${all.length > 6 ? `<p class="small">${all.length - 6} more in the OWRD water rights system.</p>` : ""}${part ? PART : ""}${srcLine(`${A("https://apps.wrd.state.or.us/apps/wr/wrinfo/", "OWRD water rights")}, live. Older priority dates are served first in a shortage.`)}`
         : `<p>None within 400 m.</p>${srcLine("OWRD water rights, live")}`);
-    }));
+    })).catch(none("rights", "Water rights within 400 m", A("https://apps.wrd.state.or.us/apps/wr/wrinfo/", "OWRD water rights")));
     // groundwater sites within 2 km
     jget(`https://gis.wrd.state.or.us/server/rest/services/dynamic/Groundwater_Sites_Query_WGS84/MapServer/0/query?geometry=${P}&geometryType=esriGeometryPoint&inSR=4326&distance=2000&units=esriSRUnit_Meter&outFields=site_name,site_type,aquifer,aquifer_system,max_depth,meas_wl_blsd_count,water_level_date_max_combined,hydrograph_url,latitude_dec,longitude_dec&returnGeometry=false&f=json&resultRecordCount=60`).then(ok((j) => {
-      const fs = (j.features || []).map((f) => f.attributes).filter((a) => a.meas_wl_blsd_count > 0);
+      const fs = attrs(j, "meas_wl_blsd_count", "latitude_dec", "longitude_dec").map((a) => (a.meas_wl_blsd_count === null || a.meas_wl_blsd_count >= 0 ? a : bad())).filter((a) => a.meas_wl_blsd_count > 0);
       fs.forEach((a) => (a.dist = Math.hypot((a.longitude_dec - lon) * 82, (a.latitude_dec - lat) * 111)));
       fs.sort((a, b) => a.dist - b.dist);
       put("wells", "Groundwater wells within 2 km", fs.length ? `<p>${fs.length} well${fs.length > 1 ? "s" : ""} with measured water levels. Nearest:</p><ul class="stations">${fs.slice(0, 4).map((a) => `<li>${A(a.hydrograph_url, (a.site_name || "Well").trim())}: ${esc(W.UN.km(a.dist))} away, ${esc(a.aquifer || a.aquifer_system || "aquifer n/a")}${a.max_depth ? `, ${esc(W.UN.ft(a.max_depth))} deep` : ""}, ${esc(a.meas_wl_blsd_count)} level readings, last ${a.water_level_date_max_combined ? esc(new Date(a.water_level_date_max_combined).getUTCFullYear()) : "n/a"}</li>`).join("")}</ul>${srcLine(`${A("https://apps.wrd.state.or.us/apps/gw/gw_info/gw_map/Default.aspx", "OWRD groundwater")}, live`)}`
         : `<p>No wells with measured levels within 2 km.</p>${srcLine("OWRD groundwater, live")}`);
-    })).catch(() => {});
+    })).catch(none("wells", "Groundwater wells within 2 km", A("https://apps.wrd.state.or.us/apps/gw/gw_info/gw_map/Default.aspx", "OWRD groundwater")));
     basinFacts(lon, lat, ok);
   });
 
@@ -580,7 +605,7 @@
         const sb = $("showbasin"); if (sb) sb.addEventListener("change", () => { state.basinOn = sb.checked; W.drawTexture(); });
         const db = $("dlbasin"); if (db) db.addEventListener("click", () => saveFile(`Watershed ${D.name} basin at spot ${stamp()}.geojson`, JSON.stringify({ type: "FeatureCollection", features: [state.basin] }), "application/geo+json"));
       }, 0);
-    } catch (e) { ok(() => put("basin", "Land that drains to this spot", `<p class="small">USGS could not work out the basin right now (${esc(e.message)}).</p>`))(); }
+    } catch (e) { ok(() => put("basin", "Land that drains to this spot", `<p>This service isn't answering right now, so there is no answer for this spot.</p>${srcLine(A("https://api.water.usgs.gov/nldi/", "USGS NLDI"))}`))(); }
   }
   // ---------- 6b. water quality samples near the spot (Water Quality Portal) ----------
   const csvRows = (txt) => {
@@ -600,8 +625,8 @@
     const url = `https://www.waterqualitydata.us/data/Result/search?bBox=${(lon - d).toFixed(4)},${(lat - d).toFixed(4)},${(lon + d).toFixed(4)},${(lat + d).toFixed(4)}&siteType=Stream&${chars.map((c) => "characteristicName=" + encodeURIComponent(c)).join("&")}&mimeType=csv&zip=no&dataProfile=narrowResult`;
     ok(() => put("samples", "Water quality samples within about 3 km", `<p class="small">Asking the Water Quality Portal...</p>`))();
     try {
-      const txt = await timeout(fetch(url).then((r) => r.text()), 30000);
-      const rows = csvRows(txt); const hd = rows[0] || []; const col = (n) => hd.indexOf(n);
+      const txt = await timeout(fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }), 30000);
+      const rows = csvRows(txt); const hd = rows[0] || []; const col = (n) => { const k = hd.indexOf(n); return k < 0 ? bad() : k; };          // no samples still comes with the column names
       const cC = col("CharacteristicName"), cV = col("ResultMeasureValue"), cU = col("ResultMeasure/MeasureUnitCode"), cD = col("ActivityStartDate"), cS = col("MonitoringLocationIdentifier"), cO = col("OrganizationFormalName");
       const by = {};
       for (const r of rows.slice(1)) { const v = parseFloat(r[cV]); if (!isFinite(v)) continue; (by[r[cC]] = by[r[cC]] || []).push({ v, u: r[cU], d: r[cD], s: r[cS], o: r[cO] }); }
@@ -613,7 +638,7 @@
       });
       ok(() => put("samples", "Water quality samples within about 3 km", lines.length ? `<ul class="stations">${lines.join("")}</ul>${srcLine(`${A("https://www.waterqualitydata.us/", "Water Quality Portal")} (Oregon DEQ, USGS, watershed councils and others), stream sites, all years, live. Recent Oregon DEQ results may be missing here; DEQ's own database (AWQMS) has the latest`)}`
         : `<p>No stream samples for E. coli, temperature, turbidity, phosphorus or oxygen within about 3 km.</p>${srcLine("Water Quality Portal, live")}`))();
-    } catch (e) { ok(() => put("samples", "Water quality samples within about 3 km", `<p class="small">The Water Quality Portal could not be reached right now.</p>`))(); }
+    } catch (e) { ok(() => put("samples", "Water quality samples within about 3 km", `<p>This service isn't answering right now, so there is no answer for this spot.</p>${srcLine(A("https://www.waterqualitydata.us/", "Water Quality Portal"))}`))(); }
   }
 
   // ---------- 6c. map markers: fish passage barriers and boating access (from this page's data) ----------
@@ -654,11 +679,16 @@
   async function nwm(c, i) {
     const dl = $("card").querySelector("dl"); if (!dl || $("card").querySelector(".nwm")) return;
     const box = document.createElement("p"); box.className = "nwm small"; box.textContent = "Asking NOAA's National Water Model about this reach..."; dl.after(box);
-    const ask = (s) => NWMC[c + s] || (NWMC[c + s] = jget(`https://api.water.noaa.gov/nwps/v1/reaches/${c}/streamflow?series=${s}`).catch(() => ({})));
+    const ask = (s) => NWMC[c + s] || (NWMC[c + s] = jget(`https://api.water.noaa.gov/nwps/v1/reaches/${c}/streamflow?series=${s}`).catch(() => { delete NWMC[c + s]; return null; }));
     const [a, s, m] = await Promise.all([ask("analysis_assimilation"), ask("short_range"), ask("medium_range_blend")]);
-    const ser = (j, k) => (j[k] && j[k].series && j[k].series.data) || [];
+    if (!a && !s && !m) { box.innerHTML = `<b>NOAA forecast for this reach:</b> this service isn't answering right now. ${srcLine(A("https://water.noaa.gov/about/nwm", "National Water Model"))}`; return; }
+    const ser = (j, k) => { const d = j && j[k] && j[k].series && j[k].series.data; return Array.isArray(d) ? d.filter((x) => x && x.flow >= 0) : []; };
     const fut = (d) => d.filter((x) => new Date(x.validTime) >= Date.now() - 36e5);      // forecasts from the current hour on
     const A_ = ser(a, "analysisAssimilation"), S_ = fut(ser(s, "shortRange")), M_ = fut(ser(m, "mediumRangeBlend"));
+    // NOAA's reach is found from the spot, so beside a big river it can be the river when the card is about a creek. When NOAA's flow now is more
+    // than 5 times this page's or less than a fifth (1 cfs added to both, so trickles don't count), NOAA's line is left out
+    const n0 = A_[A_.length - 1] || S_[0], q0 = W.state.Q[i] / W.state.mult;
+    if (n0 && q0 >= 0) { const x = (n0.flow + 1) / (q0 + 1); if (x > 5 || x < 0.2) { box.innerHTML = ""; return; } }
     const at = (t) => when(new Date(t));
     const peak = (d) => d.reduce((x, y) => (y.flow > x.flow ? y : x), d[0]);
     const parts = [];
@@ -841,7 +871,7 @@
       if (!/^No match/.test($("searchmsg").textContent)) return;
       $("searchmsg").textContent = "Not in Oregon address data. Asking the US Census geocoder...";
       let first = null, m = null;
-      try { for (const x of geoQs(q, D.bbox[1] < 42)) { const ms = ((await census(x)).result || {}).addressMatches || []; first = (first && inRogue(first) ? first : ms.find(inRogue)) || first || ms[0]; m = geoPick(ms); if (m) break; } }
+      try { for (const x of geoQs(q, D.bbox[1] < 42)) { const cj = await census(x), ms = cj && cj.result && cj.result.addressMatches; if (!Array.isArray(ms)) bad(); first = (first && inRogue(first) ? first : ms.find(inRogue)) || first || ms[0]; m = geoPick(ms); if (m) break; } }
       catch (e) { $("searchmsg").textContent = "The US Census geocoder could not be reached. Tap the map instead."; return; }
       if (!m && first) { outside(first); return; }
       if (!m) { W.offerRogue("No match in Oregon address data or the US Census geocoder. Try adding the town, or tap the map.", "q=" + encodeURIComponent(q.slice(0, 120)), "Search on the Rogue River map"); return; }
@@ -853,6 +883,6 @@
   });
 
   // ---------- 8. version, method page link ----------
-  const VERSION = "2.10.0, 12 30 26";
+  const VERSION = "2.10.1, 12 31 26";
   $("version").textContent = `Version ${VERSION}.`;
 })();
